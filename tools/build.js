@@ -341,18 +341,29 @@ function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainBundleSr
 
   const rules = [...metaRules(c), ...commonRules(c), ...imageRules(c)];
 
+  // Image tokens are substituted by filename only, so any absolute value
+  // (data: URL from saved drafts/live previews, or an https:// storage URL)
+  // ends up wrapped in the token's mirror-path prefix and Framer query
+  // suffix. Strip the prefix for absolute values and drop query strings
+  // glued onto inline data URLs (relative mirror paths stay untouched —
+  // their query params are harmless).
+  const fixSubstitutedImages = (s) => String(s)
+    .replace(/\/mirror\/(?:framerusercontent\.com\/images|images\.unsplash\.com)\/(?=(?:data:image|https?:\/\/))/g, "")
+    .replace(/(data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+)\?[A-Za-z0-9;&=]*/g, "$1");
+
   // 1) HTML: base rules → event slots → names/parents/layers
   let html = applyRules(templateHtml, rules).out;
   html = applyEventSlots(html, c.events);
   html = applyNames(html, c);
   html = applyLayerNames(html, c);
   html = applyParents(html, c.groom.parents);
-
+  html = fixSubstitutedImages(html);
   // 2) page bundle
   let pageBundle = applyRules(pageBundleSrc, [...metaRules(c), ...rules, ...rsvpRules(c)]).out;
   pageBundle = applyNames(pageBundle, c);
   pageBundle = applyLayerNames(pageBundle, c);
   pageBundle = applyParents(pageBundle, c.groom.parents);
+  pageBundle = fixSubstitutedImages(pageBundle);
   if (c.invitation && c.invitation.story && !opts.rootOnly) {
     const anchor = "Our hearts are full";
     const esc = anchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
