@@ -69,6 +69,12 @@ export async function publishPreview(env, token) {
   const sourceImages = draft.draft_data.images || {};
   const images = {};
   const uploadedPaths = [];
+  // carry the customer's contact number over from the draft's lead record
+  let contact = "";
+  try {
+    const { json: leadRows } = await sbSelect(env, "leads", { select: "phone", eq: { id: draft.lead_id }, limit: 1 });
+    contact = String((leadRows && leadRows[0] && leadRows[0].phone) || "").replace(/\D/g, "").slice(0, 15);
+  } catch { /* non-fatal — publish must not depend on this */ }
   try {
     for (const slot of IMAGE_SLOTS) {
       const url = await saveImage(env, sourceImages[slot], slug, slot);
@@ -111,7 +117,7 @@ export async function publishPreview(env, token) {
       payment_status: "paid",
       payment_ref: payment.payment_id,
       paid_at: now,
-      contact: "",
+      contact,
       data: coupleData,
       created_at: now,
       updated_at: now,
