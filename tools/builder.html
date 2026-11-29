@@ -13,11 +13,6 @@
   <meta property="og:image" content="/mirror/framerusercontent.com/images/3JekLBRwVWegsCm3gX3wOcYeM.webp">
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%90%3C/text%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600;700&display=swap"
-    rel="stylesheet">
   <style>
     :root {
       --bg: #fff9f3;
@@ -51,8 +46,9 @@
 .layout{max-width:1280px;margin:0 auto;padding:24px 20px 60px;display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:26px;align-items:start}
 .panel{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 3px 12px rgba(122,66,58,.05)}
 .panel h2{font-family:var(--f-display);font-size:23px;font-weight:500;letter-spacing:-.015em;margin-bottom:4px}
-.builder-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.builder-title-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:4px}
 .builder-title-row h2{margin:0}
+.builder-title-actions{display:flex;flex-wrap:wrap;gap:8px}
 .panel .sub{color:var(--muted);font-size:13.5px;margin-bottom:18px}
 .card{background:linear-gradient(180deg,#fffdf9,#fdf3ea);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
 .card h3{font-family:var(--f-display);font-size:17px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:9px}
@@ -152,6 +148,397 @@ textarea{resize:vertical}
   .preview-panel.collapsed{display:none}
   .mobile-preview-btn{display:inline-flex;align-items:center;gap:8px}
 }
+
+/* ---- builder refresh ---- */
+:root {
+  --bg: #f7f3ef;
+  --bg-2: #f2e7df;
+  --paper: #fffdfa;
+  --ink: #34252a;
+  --ink-soft: #60464e;
+  --muted: #715b61;
+  --brand: #b94d5a;
+  --brand-dark: #843542;
+  --gold: #d7a24a;
+  --rose: #ce6874;
+  --grad: linear-gradient(120deg, #9f3f4c, #bd5360);
+  --grad-soft: linear-gradient(135deg, rgba(185, 77, 90, .10), rgba(215, 162, 74, .10));
+  --tint: #fbf1ed;
+  --line: #e8d9d2;
+  --danger: #a52e32;
+  --ok: #843542;
+  --shadow: 0 18px 48px rgba(67, 39, 43, .08);
+  --f-display: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html { min-width: 320px; background: var(--bg); }
+body {
+  min-width: 320px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+a { color: var(--brand-dark); }
+:focus-visible {
+  outline: 3px solid rgba(185, 77, 90, .48);
+  outline-offset: 3px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid rgba(232, 217, 210, .9);
+  background: rgba(255, 253, 250, .96);
+  box-shadow: 0 2px 12px rgba(67, 39, 43, .04);
+}
+.top-inner {
+  width: min(1360px, calc(100% - 40px));
+  min-height: 68px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  color: var(--ink);
+  font-family: var(--f-display);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--brand-dark);
+  color: #fff;
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.tpl-pills { display: flex; align-items: center; margin-left: auto; }
+.pill {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pill.active {
+  border-color: #e2c6c1;
+  background: var(--tint);
+  color: var(--brand-dark);
+}
+.top-cta { margin-left: 0; }
+
+.layout {
+  width: min(1360px, 100%);
+  grid-template-columns: minmax(0, 1.28fr) minmax(280px, .82fr);
+  gap: 22px;
+  padding: 28px 24px 72px;
+}
+.panel {
+  min-width: 0;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 0 8px 26px rgba(67, 39, 43, .045);
+}
+.panel h2, .panel h1 {
+  color: var(--ink);
+  font-family: var(--f-display);
+  font-size: clamp(24px, 2.5vw, 30px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+.builder-title-row { align-items: flex-start; margin-bottom: 8px; }
+.builder-title-row h2 { max-width: 420px; }
+.builder-title-actions { gap: 8px; }
+.panel .sub {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.builder-title-row + .sub { max-width: 620px; margin-bottom: 20px; }
+
+#form > .card {
+  margin: 0;
+  padding: 24px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+#form > .card:first-child { padding-top: 10px; border-top: 0; }
+.card h3 {
+  margin-bottom: 18px;
+  color: var(--ink);
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 650;
+}
+.card h3 .no {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e8cbc6;
+  background: #f9eae6;
+  color: var(--brand-dark);
+  box-shadow: none;
+  font-size: 12px;
+}
+.row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.row3 { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.field { min-width: 0; margin-bottom: 14px; }
+.field label, .ev-row label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.field input, .field textarea, .ev-row input, .result .linkbox input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cdbdb7;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+.field textarea { min-height: 112px; resize: vertical; }
+.field input::placeholder, .field textarea::placeholder, .ev-row input::placeholder {
+  color: #75666a;
+  opacity: 1;
+}
+.field input:focus, .field textarea:focus, .ev-row input:focus {
+  border-color: var(--brand);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(185, 77, 90, .12);
+  outline: none;
+}
+.field small, .card > small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ev-row {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.ev-head { margin-bottom: 14px; }
+.ev-head b { color: var(--ink); font-size: 13px; }
+.ev-head button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.ev-head button:hover { background: #fbefed; }
+.add-ev {
+  min-height: 44px;
+  border: 1px dashed #bb6870;
+  background: #fff9f7;
+  color: var(--brand-dark);
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.add-ev:hover { border-color: var(--brand-dark); background: #f9ece8; }
+
+.photos-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.photo-slot {
+  min-width: 0;
+  border-color: #d5c2bb;
+  background: #fff;
+}
+.photo-slot .phint { color: var(--muted); font-size: 12px; }
+.photo-slot.has { border-color: var(--brand); }
+.photo-count {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--ink-soft);
+}
+.photo-count b { color: var(--brand-dark); }
+.review-list {
+  padding: 14px 16px;
+  border-color: var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.review-list .rv-row { border-color: var(--line); line-height: 1.45; }
+.review-list .rv-row span { color: var(--muted); }
+.review-list .rv-row b { overflow-wrap: anywhere; }
+.golive {
+  min-height: 48px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--brand-dark);
+  box-shadow: 0 6px 14px rgba(132, 53, 66, .18);
+  color: #fff;
+  transition: background-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.golive:hover {
+  background: #71303b;
+  box-shadow: 0 8px 18px rgba(132, 53, 66, .24);
+  transform: translateY(-1px);
+}
+.golive:active { transform: translateY(0) scale(.99); }
+.golive:focus-visible, .btn:focus-visible, .add-ev:focus-visible {
+  outline: 3px solid rgba(185, 77, 90, .4);
+  outline-offset: 3px;
+}
+.price-note { color: var(--ink-soft); line-height: 1.5; }
+.btn {
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-family: var(--f-ui);
+  font-size: 13px;
+  font-weight: 650;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, transform .16s ease;
+}
+.btn:active { transform: scale(.98); }
+.btn-ghost {
+  border-color: #d9c8c1;
+  background: #fffdfa;
+  color: var(--ink-soft);
+}
+.btn-ghost:hover {
+  border-color: var(--brand);
+  background: #fbf1ed;
+  color: var(--brand-dark);
+}
+.btn-primary { background: var(--brand-dark); color: #fff; }
+.btn-primary:hover { background: #71303b; }
+.banner { line-height: 1.5; }
+.banner.err { color: #842d2c; }
+.banner.ok { color: var(--brand-dark); }
+
+.preview-panel { top: 84px; padding: 20px; }
+.preview-head { align-items: flex-start; }
+.preview-head h2 { font-size: 20px; }
+.preview-stage {
+  height: min(72vh, 760px);
+  min-height: 520px;
+  border-color: var(--line);
+  border-radius: 14px;
+  background: #f3ece7;
+}
+.preview-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.preview-placeholder { width: 100%; padding: 18px; }
+.preview-placeholder-card {
+  padding: 28px 22px;
+  border-color: #e7d8d1;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 12px 30px rgba(67, 39, 43, .07);
+  text-align: left;
+}
+.preview-placeholder-mark {
+  width: 42px;
+  height: 42px;
+  margin: 0 0 20px;
+  border-radius: 12px;
+  background: #f8e9e5;
+  color: var(--brand-dark);
+  font-size: 15px;
+}
+.preview-placeholder-card h3 {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.preview-placeholder-card p { margin: 0 0 16px; }
+.preview-placeholder-card .preview-placeholder-url {
+  color: var(--ink-soft);
+  text-align: center;
+}
+.mobile-preview-btn {
+  display: none;
+  border-radius: 12px;
+  background: var(--brand-dark);
+  box-shadow: 0 8px 20px rgba(67, 39, 43, .2);
+}
+.result-wrap, .result { color: var(--ink); }
+.result .linkbox input {
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  color: var(--brand-dark);
+}
+.result .note { color: var(--muted); line-height: 1.5; }
+.result-mark {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 15px;
+  background: #f8e9e5;
+  color: var(--brand-dark);
+  font-family: var(--f-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+@media (max-width: 800px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 22px 18px 72px; }
+  .preview-panel { position: static; }
+  .preview-stage { height: min(72vh, 680px); min-height: 440px; }
+  .preview-panel.collapsed { display: none; }
+  .mobile-preview-btn { display: inline-flex; align-items: center; gap: 8px; }
+}
+@media (max-width: 620px) {
+  .top-inner { width: calc(100% - 28px); min-height: 62px; gap: 10px; flex-wrap: wrap; padding: 8px 0; }
+  .logo { font-size: 14px; }
+  .tpl-pills { display: none; }
+  .top-cta { margin-left: auto; }
+  .layout { padding: 18px 12px 64px; }
+  .panel { padding: 20px 16px; border-radius: 18px; }
+  .builder-title-row { align-items: flex-start; }
+  .builder-title-row h2 { font-size: 24px; }
+  .builder-title-actions { width: 100%; }
+  .builder-title-actions .btn { flex: 1; }
+  .row2, .row3 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #form > .card { padding: 22px 0; }
+  .photos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .preview-head { flex-wrap: wrap; }
+  .preview-stage { min-height: 400px; }
+  .mobile-preview-btn { right: 14px; bottom: 14px; min-height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
 </style>
 </head>
 
@@ -172,8 +559,11 @@ textarea{resize:vertical}
     <!-- LEFT: FORM -->
     <div class="panel">
       <div class="builder-title-row">
-        <h2 id="formTitle">Create your wedding website</h2>
-        <button type="button" class="btn btn-ghost btn-sm" id="demoFillBtn">Fill sample data</button>
+        <h1 id="formTitle">Create your wedding website</h1>
+        <div class="builder-title-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="startOverBtn">Start over</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="demoFillBtn">Fill sample data</button>
+        </div>
       </div>
       <p class="sub">Your work is autosaved in this browser. Sample data replaces text and events but keeps uploaded photos.</p>
       <div class="banner" id="banner"></div>
@@ -183,17 +573,17 @@ textarea{resize:vertical}
         <div class="card">
           <h3><span class="no">1</span> Bride &amp; groom</h3>
           <div class="row2">
-            <div class="field"><label for="f_brideFirst">Bride first name *</label><input id="f_brideFirst" placeholder="Sita" required></div>
-            <div class="field"><label for="f_groomFirst">Groom first name *</label><input id="f_groomFirst" placeholder="Ram" required></div>
+            <div class="field"><label for="f_brideFirst">Bride first name *</label><input id="f_brideFirst" placeholder="Sita" autocomplete="given-name" required></div>
+            <div class="field"><label for="f_groomFirst">Groom first name *</label><input id="f_groomFirst" placeholder="Ram" autocomplete="given-name" required></div>
           </div>
           <div class="row2">
-            <div class="field"><label>Bride full name</label><input id="f_brideFull" placeholder="Sita Sharma"></div>
-            <div class="field"><label>Groom full name</label><input id="f_groomFull" placeholder="Ram Mehta"></div>
+            <div class="field"><label for="f_brideFull">Bride full name</label><input id="f_brideFull" placeholder="Sita Sharma"></div>
+            <div class="field"><label for="f_groomFull">Groom full name</label><input id="f_groomFull" placeholder="Ram Mehta"></div>
           </div>
           <div class="row2">
-            <div class="field"><label>Bride's parents</label><input id="f_brideParents" placeholder="Shri. & Smt. …">
+            <div class="field"><label for="f_brideParents">Bride's parents</label><input id="f_brideParents" placeholder="Shri. & Smt. …">
             </div>
-            <div class="field"><label>Groom's parents</label><input id="f_groomParents" placeholder="Shri. & Smt. …">
+            <div class="field"><label for="f_groomParents">Groom's parents</label><input id="f_groomParents" placeholder="Shri. & Smt. …">
             </div>
           </div>
         </div>
@@ -201,14 +591,14 @@ textarea{resize:vertical}
         <!-- invitation -->
         <div class="card">
           <h3><span class="no">2</span> Invitation</h3>
-          <div class="field"><label>Headline</label><input id="f_headline" value="{bride} weds {groom}"></div>
-          <div class="field"><label>Invitation line</label><input id="f_intro"
+          <div class="field"><label for="f_headline">Headline</label><input id="f_headline" value="{bride} weds {groom}"></div>
+          <div class="field"><label for="f_intro">Invitation line</label><input id="f_intro"
               placeholder="Together with their families, we invite you…"></div>
-          <div class="field"><label>Your story (shown in 'Meet the Couple')</label><textarea id="f_story" rows="4"
+          <div class="field"><label for="f_story">Your story (shown in 'Meet the Couple')</label><textarea id="f_story" rows="4"
               placeholder="How did you meet? Write a few warm lines…"></textarea></div>
           <div class="row2">
-            <div class="field"><label>Hashtag</label><input id="f_hashtag" placeholder="SitaWedsRam"></div>
-            <div class="field"><label>Closing message</label><input id="f_closing"
+            <div class="field"><label for="f_hashtag">Hashtag</label><input id="f_hashtag" placeholder="SitaWedsRam"></div>
+            <div class="field"><label for="f_closing">Closing message</label><input id="f_closing"
                 placeholder="Looking forward to see you"></div>
           </div>
         </div>
@@ -220,7 +610,7 @@ textarea{resize:vertical}
           <div id="eventsBox"></div>
           <button type="button" class="add-ev" id="addEvent">+ Add event</button>
           <div class="field" style="margin-top:16px">
-            <label>Countdown target (date &amp; time of the main celebration)</label>
+            <label for="f_countdown">Countdown target (date &amp; time of the main celebration)</label>
             <input type="datetime-local" id="f_countdown">
           </div>
         </div>
@@ -231,20 +621,20 @@ textarea{resize:vertical}
           <p class="sub" style="margin-bottom:12px">The first event's venue powers the map card. Map pins auto-fill from
             address, or enter coordinates.</p>
           <div class="row2">
-            <div class="field"><label>Venue name</label><input id="f_venue" placeholder="Green Palace Hall"></div>
-            <div class="field"><label>City line</label><input id="f_city" placeholder="Udaipur, Rajasthan"></div>
+            <div class="field"><label for="f_venue">Venue name</label><input id="f_venue" placeholder="Green Palace Hall"></div>
+            <div class="field"><label for="f_city">City line</label><input id="f_city" placeholder="Udaipur, Rajasthan"></div>
           </div>
-          <div class="field"><label>Address</label><input id="f_address" placeholder="Full street address"></div>
+          <div class="field"><label for="f_address">Address</label><input id="f_address" placeholder="Full street address"></div>
           <div class="row2">
-            <div class="field"><label>Latitude (optional)</label><input id="f_lat" placeholder="24.5711"></div>
-            <div class="field"><label>Longitude (optional)</label><input id="f_lng" placeholder="73.6531"></div>
+            <div class="field"><label for="f_lat">Latitude (optional)</label><input id="f_lat" placeholder="24.5711" inputmode="decimal"></div>
+            <div class="field"><label for="f_lng">Longitude (optional)</label><input id="f_lng" placeholder="73.6531" inputmode="decimal"></div>
           </div>
-          <small>Leave both blank — the map pin is created automatically from the address above. Coordinates are only
+          <small>Leave both blank. The map pin is created automatically from the address above. Coordinates are only
             for a precise pin.</small>
           <div class="row2">
-            <div class="field"><label>WhatsApp number shown on the site</label><input id="f_waDisplay"
+            <div class="field"><label for="f_waDisplay">WhatsApp number shown on the site</label><input id="f_waDisplay"
                 placeholder="98123 45678"></div>
-            <div class="field"><label>International (with country code) *</label><input id="f_waIntl"
+            <div class="field"><label for="f_waIntl">International (with country code) *</label><input id="f_waIntl"
                 placeholder="919812345678"></div>
           </div>
         </div>
@@ -262,8 +652,8 @@ textarea{resize:vertical}
           <h3><span class="no">6</span> Photos</h3>
           <div
             style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <p class="sub" style="margin:0">Tap a slot to upload — images are resized in your browser.</p>
-            <span class="photo-count" id="photoCount"><span>📷</span> Total photos: <b id="photoCountNum">0</b> /
+            <p class="sub" style="margin:0">Add up to 10 photos. Images are resized in your browser.</p>
+            <span class="photo-count" id="photoCount">Photos: <b id="photoCountNum">0</b> /
               10</span>
           </div>
           <div class="photos-grid" id="photosGrid"></div>
@@ -275,7 +665,7 @@ textarea{resize:vertical}
           <p class="sub" style="margin-bottom:12px">Create a private preview link to review and share for 24 hours.</p>
           <div class="review-list" id="reviewSummary"></div>
           <button type="submit" class="golive" id="publishBtn">Create preview link</button>
-          <p class="price-note">3 free watermarked previews · ₹999 one-time to unlock and publish</p>
+          <p class="price-note">Unlimited watermarked preview views for 24 hours · ₹999 one-time to unlock and publish</p>
           <p class="sub" style="text-align:center;margin-top:10px">Pay securely with Razorpay from the preview page. The full site and permanent link unlock after payment is verified.</p>
         </div>
       </form>
@@ -284,19 +674,19 @@ textarea{resize:vertical}
     <!-- RIGHT: PREVIEW -->
     <div class="panel preview-panel">
       <div class="preview-head">
-        <h2>Shareable preview</h2>
-        <button type="button" class="btn btn-ghost btn-sm" id="openPreviewBtn" disabled>Open preview link ↗</button>
+        <h2>Live preview</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="openPreviewBtn" disabled>Open preview</button>
       </div>
       <div class="preview-stage" id="previewStage">
         <div class="preview-placeholder" id="previewPlaceholder">
           <div class="preview-placeholder-card">
             <span class="preview-placeholder-mark" aria-hidden="true">SR</span>
-            <h3>Your wedding preview link</h3>
-            <p>Fill in your details, then create a private 24-hour preview. It includes a visible watermark and three free opens per browser.</p>
-            <p class="preview-placeholder-url" id="previewUrlLabel">Your link will appear here.</p>
+            <h3>Your wedding preview</h3>
+            <p>Complete your details and create a preview. You can reopen it as often as you like for 24 hours.</p>
+            <p class="preview-placeholder-url" id="previewUrlLabel" aria-live="polite">Your preview will appear here.</p>
           </div>
         </div>
-        <iframe class="preview-frame" id="previewFrame" title="Wedding preview link" hidden></iframe>
+        <iframe class="preview-frame" id="previewFrame" title="Saved wedding preview" referrerpolicy="no-referrer" hidden></iframe>
       </div>
     </div>
   </main>
@@ -305,7 +695,7 @@ textarea{resize:vertical}
   <div class="hidden" id="resultWrap"
     style="position:fixed;inset:0;background:rgba(61,34,42,.55);z-index:100;display:grid;place-items:center;padding:20px">
     <div class="panel result" style="max-width:520px;width:100%">
-      <div style="font-size:44px">🎉</div>
+      <div class="result-mark" aria-hidden="true">SR</div>
       <p class="big" id="resultTitle">Your preview is ready!</p>
       <p class="sub" id="resultDescription" style="margin-bottom:4px">Share this watermarked preview link. It expires in 24 hours.</p>
       <div class="linkbox">
@@ -324,7 +714,7 @@ textarea{resize:vertical}
   </div>
 
   <!-- mobile preview toggle -->
-  <button type="button" class="mobile-preview-btn" id="mobilePreviewBtn">👁 Preview</button>
+  <button type="button" class="mobile-preview-btn" id="mobilePreviewBtn">Preview</button>
 
   <script>
     (function () {
@@ -349,20 +739,25 @@ textarea{resize:vertical}
 
       /* ---------- state ---------- */
       var draftKey = "srw_draft_" + currentId;
-      var state = {
-        template: currentId,
-        bride: { firstName: "", fullName: "", parents: "" },
-        groom: { firstName: "", fullName: "", parents: "" },
-        invitation: { headline: "{bride} weds {groom}", intro: "", story: "", hashtag: "", closing: "" },
-        events: [{ name: "", day: "", time: "", dateLabel: "", city: "", venueName: "", venueAddress: "", lat: "", lng: "", note: "" }],
-        countdownTarget: "",
-        whatsapp: { display: "", intl: "" },
-        contact: "",
-        images: { hero: null, bridePhoto: null, groomPhoto: null, portrait: null, gallery1: null, gallery2: null, gallery3: null, gallery4: null, gallery5: null, gallery6: null },
-        slugHint: "",
-        previewToken: "",
-        previewUrl: ""
-      };
+      function emptyState() {
+        return {
+          template: currentId,
+          bride: { firstName: "", fullName: "", parents: "" },
+          groom: { firstName: "", fullName: "", parents: "" },
+          invitation: { headline: "{bride} weds {groom}", intro: "", story: "", hashtag: "", closing: "" },
+          events: [{ name: "", day: "", time: "", dateLabel: "", city: "", venueName: "", venueAddress: "", lat: "", lng: "", note: "" }],
+          countdownTarget: "",
+          whatsapp: { display: "", intl: "" },
+          contact: "",
+          images: { hero: null, bridePhoto: null, groomPhoto: null, portrait: null, gallery1: null, gallery2: null, gallery3: null, gallery4: null, gallery5: null, gallery6: null },
+          slugHint: "",
+          previewToken: "",
+          previewUrl: "",
+          previewExpiresAt: ""
+        };
+      }
+      var state = emptyState();
+      var storageWarningShown = false;
 
       function loadDraft() {
         try {
@@ -371,10 +766,31 @@ textarea{resize:vertical}
             var d = JSON.parse(raw);
             for (var k in d) if (k in state) state[k] = d[k];
           }
-        } catch (e) { /* ignore */ }
+        } catch (e) {
+          storageWarningShown = true;
+          toast("This browser could not read the saved draft. Check browser storage before continuing.", "err");
+        }
       }
       function saveDraft() {
-        try { localStorage.setItem(draftKey, JSON.stringify(state)); } catch (e) { /* quota — ignore */ }
+        try {
+          localStorage.setItem(draftKey, JSON.stringify(state));
+          storageWarningShown = false;
+          return true;
+        } catch (e) {
+          if (!storageWarningShown) {
+            toast("Your draft could not be saved in this browser. Free up browser storage before refreshing.", "err");
+            storageWarningShown = true;
+          }
+          return false;
+        }
+      }
+      function previewExpired() {
+        var expiresAt = Date.parse(state.previewExpiresAt || "");
+        return Number.isFinite(expiresAt) && expiresAt <= Date.now();
+      }
+      function previewButtonLabel() {
+        if (!state.previewToken) return "Create preview link";
+        return previewExpired() ? "Create new preview link" : "Update preview link";
       }
       function schedulePreview() {
         saveDraft();
@@ -397,9 +813,7 @@ textarea{resize:vertical}
       function switchTemplate(id) {
         draftKey = "srw_draft_" + id;
         currentId = id;
-        state.template = id;
-        state.previewToken = "";
-        state.previewUrl = "";
+        state = emptyState();
         loadDraft();
         renderPills();
         renderAll();
@@ -416,15 +830,15 @@ textarea{resize:vertical}
           row.innerHTML =
             '<div class="ev-head"><b>Event ' + (i + 1) + '</b><button type="button" data-i="' + i + '" class="rm-ev">Remove</button></div>' +
             '<div class="row2">' +
-            '  <div class="field"><label>Event name</label><input class="ev-name" value="' + esc(ev.name) + '" placeholder="Mehendi / Haldi / Shaadi"></div>' +
-            '  <div class="field"><label>Day</label><input class="ev-day" value="' + esc(ev.day) + '" placeholder="Saturday"></div>' +
+            '  <div class="field"><label for="ev-' + i + '-name">Event name</label><input id="ev-' + i + '-name" class="ev-name" value="' + esc(ev.name) + '" placeholder="Mehendi / Haldi / Shaadi"></div>' +
+            '  <div class="field"><label for="ev-' + i + '-day">Day</label><input id="ev-' + i + '-day" class="ev-day" value="' + esc(ev.day) + '" placeholder="Saturday"></div>' +
             '</div>' +
             '<div class="row3">' +
-            '  <div class="field"><label>Date label</label><input class="ev-date" value="' + esc(ev.dateLabel) + '" placeholder="14th Feb 2027"></div>' +
-            '  <div class="field"><label>Time</label><input class="ev-time" value="' + esc(ev.time) + '" placeholder="7 Pm Onwards"></div>' +
-            '  <div class="field"><label>City line</label><input class="ev-city" value="' + esc(ev.city) + '" placeholder="Udaipur, Rajasthan"></div>' +
+            '  <div class="field"><label for="ev-' + i + '-date">Date label</label><input id="ev-' + i + '-date" class="ev-date" value="' + esc(ev.dateLabel) + '" placeholder="14 Feb 2027"></div>' +
+            '  <div class="field"><label for="ev-' + i + '-time">Time</label><input id="ev-' + i + '-time" class="ev-time" value="' + esc(ev.time) + '" placeholder="7 PM onwards"></div>' +
+            '  <div class="field"><label for="ev-' + i + '-city">City line</label><input id="ev-' + i + '-city" class="ev-city" value="' + esc(ev.city) + '" placeholder="Udaipur, Rajasthan"></div>' +
             '</div>' +
-            '<div class="field"><label>Note on card</label><input class="ev-note" value="' + esc(ev.note) + '" placeholder="Dress code, details…"></div>';
+            '<div class="field"><label for="ev-' + i + '-note">Note on card</label><input id="ev-' + i + '-note" class="ev-note" value="' + esc(ev.note) + '" placeholder="Dress code, details…"></div>';
           box.appendChild(row);
         });
         box.querySelectorAll(".rm-ev").forEach(function (btn) {
@@ -494,8 +908,8 @@ textarea{resize:vertical}
           div.innerHTML =
             (src ? '<img src="' + src + '" alt="">' : "") +
             (src ? '<button type="button" class="rm" data-slot="' + slot + '" title="Remove">✕</button>' : "") +
-            '<div class="phint">📷<br>' + label + '</div>' +
-            '<input type="file" accept="image/*" data-slot="' + slot + '">';
+            '<div class="phint">Add photo<br>' + label + '</div>' +
+            '<input type="file" accept="image/*" aria-label="Upload ' + esc(label) + '" data-slot="' + slot + '">';
           grid.appendChild(div);
         });
         grid.querySelectorAll("input[type=file]").forEach(function (inp) {
@@ -552,7 +966,7 @@ textarea{resize:vertical}
           ["Countdown", state.countdownTarget ? "Set" : "Optional"],
           ["WhatsApp RSVP", state.whatsapp.intl.trim() ? "Ready" : "Add number"],
           ["Photos", photos ? photos + " uploaded" : "Optional"],
-          ["Preview link", state.previewUrl ? "Ready · expires in 24 hours" : "Create after completing details"],
+          ["Preview link", !state.previewUrl ? "Create after completing details" : previewExpired() ? "Expired · draft saved in this browser" : state.previewExpiresAt ? "Ready until " + new Date(state.previewExpiresAt).toLocaleString() : "Ready · expires in 24 hours"],
         ];
         box.innerHTML = rows.map(function (r) {
           return '<div class="rv-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
@@ -809,72 +1223,35 @@ textarea{resize:vertical}
         if (!e.data || e.data.type !== "srw-err") return;
         (window.__prevErrors = window.__prevErrors || []).push(e.data.msg);
       });
-      function afterPreviewLoad() {
-        fitPreview();
-        requestReveal();
-      }
-
-      // Render the template in a Google Pixel 9 mobile viewport (412x915) inside
-      // a Pixel 9 hardware bezel, scaled smoothly to fit the preview stage.
-      function fitPreview() {
-        var stage = $("previewStage");
-        var bezel = $("phoneBezel");
-        if (!stage || !bezel) return;
-        var phoneW = 436, phoneH = 947;
-        var availW = Math.max(220, stage.clientWidth - 20);
-        var availH = Math.max(300, stage.clientHeight - 20);
-        var s = Math.min(1, availW / phoneW, availH / phoneH);
-        bezel.style.transform = "scale(" + s + ")";
-      }
-      window.addEventListener("resize", function () { fitPreview(); });
-      $("previewFrame").addEventListener("load", function () {
-        setTimeout(fitPreview, 60);
-      });
-
-  // Render the template in an iPhone mobile viewport (393x852) inside
-  // an iPhone hardware bezel with Dynamic Island, scaled to fit the stage.
-  function fitPreview() {
-    var stage = $("previewStage");
-    var bezel = $("phoneBezel");
-    if (!stage || !bezel) return;
-    var phoneW = 417, phoneH = 880;
-    var availW = Math.max(220, stage.clientWidth - 20);
-    var availH = Math.max(300, stage.clientHeight - 20);
-    var s = Math.min(1, availW / phoneW, availH / phoneH);
-    bezel.style.transform = "scale(" + s + ")";
-  }
-  window.addEventListener("resize", function () { fitPreview(); });
-  $("previewFrame").addEventListener("load", function () {
-    setTimeout(fitPreview, 60);
-  });
-
-      // The preview is loaded from a blob: URL, which cannot resolve root-relative
-      // paths like "/mirror/...". Without a <base>, every image, font, stylesheet
-      // and script of the template fails to load and the preview looks broken.
-      function withBase(html) {
-        html = html || "";
-        if (/<base\s/i.test(html)) return html;
-        var tag = '<base href="' + location.origin + '/">';
-        if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, function (h) { return h + tag; });
-        return tag + html;
-      }
-
-      function withRevealHelper(html) {
-        html = withBase(html);
-        if ((html || "").indexOf("srw-reveal-done") !== -1) return html;
-        if ((html || "").indexOf("</body>") !== -1) return html.replace("</body>", REVEAL_HELPER + "</body>");
-        return html + REVEAL_HELPER;
-      }
-
-      function renderPreview() {
+      function renderPreview(forceReload) {
         var placeholder = $("previewPlaceholder");
         var button = $("openPreviewBtn");
         var label = $("previewUrlLabel");
         var createButton = $("publishBtn");
-        if (placeholder) placeholder.hidden = false;
-        if (button) button.disabled = !state.previewUrl;
-        if (label) label.textContent = state.previewUrl || "Your link will appear here.";
-        if (createButton && !createButton.disabled) createButton.textContent = state.previewToken ? "Update preview link" : "Create preview link";
+        var frame = $("previewFrame");
+        var activePreview = Boolean(state.previewUrl && !previewExpired());
+        if (placeholder) placeholder.hidden = activePreview;
+        if (button) button.disabled = !activePreview;
+        if (label) {
+          label.textContent = state.previewUrl && !activePreview
+            ? "This preview expired. Your saved details are still here."
+            : "Your preview will appear here.";
+        }
+        if (frame) {
+          if (activePreview) {
+            frame.hidden = false;
+            var frameUrl = state.previewUrl;
+            var currentUrl = frame.getAttribute("src") || "";
+            if (forceReload && currentUrl.split("?")[0] === state.previewUrl.split("?")[0]) {
+              frameUrl += (frameUrl.indexOf("?") === -1 ? "?" : "&") + "refresh=" + Date.now();
+            }
+            if (currentUrl !== frameUrl) frame.src = frameUrl;
+          } else {
+            frame.hidden = true;
+            frame.removeAttribute("src");
+          }
+        }
+        if (createButton && !createButton.disabled) createButton.textContent = previewButtonLabel();
       }
       function eventsPayload() {
         return (state.events || []).slice(0, 6).map(function (e) {
@@ -1023,15 +1400,16 @@ textarea{resize:vertical}
           if (!data.preview_url || !data.draft_token) throw new Error("The preview service returned an incomplete link. Please try again.");
           state.previewToken = data.draft_token;
           state.previewUrl = data.preview_url;
+          state.previewExpiresAt = data.expires_at || "";
           saveDraft();
-          renderPreview();
+          renderPreview(true);
           showOverlay(data.preview_url);
-          toast("Preview link created. You have 3 free opens per browser.", "ok");
+          toast("Preview link created. Open it as often as you like for 24 hours.", "ok");
         } catch (err) {
           toast(err.message || "Could not create preview link", "err");
         } finally {
           btn.disabled = false;
-          btn.textContent = state.previewToken ? "Update preview link" : "Create preview link";
+          btn.textContent = previewButtonLabel();
         }
       }
 
@@ -1073,6 +1451,7 @@ textarea{resize:vertical}
         state.contact = "0000000000";
         state.previewToken = "";
         state.previewUrl = "";
+        state.previewExpiresAt = "";
         saveDraft();
         renderAll();
         toast("Sample wedding details loaded. Review them before creating a preview.", "ok");
@@ -1091,7 +1470,10 @@ textarea{resize:vertical}
         $("resultLink").value = link;
         $("openSite").href = link;
         $("resultTitle").textContent = "Your preview is ready!";
-        $("resultDescription").textContent = "Share this watermarked preview link. It expires in 24 hours.";
+        var expiresAt = Date.parse(state.previewExpiresAt || "");
+        $("resultDescription").textContent = Number.isFinite(expiresAt)
+          ? "Unlimited watermarked views until " + new Date(expiresAt).toLocaleString() + ". Your draft is saved in this browser."
+          : "Unlimited watermarked views for 24 hours. Your draft is saved in this browser.";
         var msg = "Join us at our wedding! 💍 " + link;
         $("shareWhats").href = "https://wa.me/?text=" + encodeURIComponent(msg);
         $("resultWrap").classList.remove("hidden");
@@ -1103,11 +1485,32 @@ textarea{resize:vertical}
         toast("Link copied ✔", "ok");
       };
       $("editMore").onclick = function () { $("resultWrap").classList.add("hidden"); };
+      $("startOverBtn").onclick = function () {
+        if (!window.confirm("Start over? This clears the saved details and photos from this browser. Any existing preview link remains available until it expires.")) return;
+        state = emptyState();
+        saveDraft();
+        renderAll();
+        toast("Your draft is clear. Start with the couple details.", "ok");
+      };
+      var mobilePreviewOpen = false;
+      function syncMobilePreview() {
+        var panel = document.querySelector(".preview-panel");
+        var button = $("mobilePreviewBtn");
+        var isMobile = window.innerWidth <= 800;
+        if (!isMobile) mobilePreviewOpen = false;
+        panel.classList.toggle("collapsed", isMobile && !mobilePreviewOpen);
+        button.textContent = mobilePreviewOpen ? "Close preview" : "Preview";
+      }
+      window.addEventListener("resize", syncMobilePreview);
+      syncMobilePreview();
       $("mobilePreviewBtn").onclick = function () {
-        var p = document.querySelector(".preview-panel");
-        var collapsed = p.classList.toggle("collapsed");
-        this.textContent = collapsed ? "👁 Preview" : "✕ Close preview";
-        if (!collapsed) { setTimeout(function () { p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }
+        mobilePreviewOpen = !mobilePreviewOpen;
+        syncMobilePreview();
+        if (mobilePreviewOpen) {
+          setTimeout(function () {
+            document.querySelector(".preview-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 60);
+        }
       };
       $("openPreviewBtn").onclick = function () {
         if (state.previewUrl) window.open(state.previewUrl, "_blank", "noopener");

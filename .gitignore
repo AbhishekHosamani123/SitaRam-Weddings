@@ -11,3 +11,10 @@ public/mirror/framerusercontent.com/sites/*/pv-*.mjs
 .env
 .env.local
 .env.*.local
+
+# wrangler local dev secrets
+.dev.vars
+
+# wrangler local state + test screenshots
+.wrangler/
+_tools/rzp_shots/

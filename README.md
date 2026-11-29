@@ -13,7 +13,7 @@ couple themselves (public self-service builder, no login).
 | `/` | **Landing page** in the ZONO-inspired identity (warm cream `#faf7ef`, deep teal ink `#0b282e`, accent teal `#1e7280`, Bricolage Grotesque display + Inter body): hero → launch-offer strip (₹3,999 struck → ₹999 for first 50 couples) → template grid with **Preview** (opens full live demo) and **Customise** buttons → features → how-it-works → comparison table → testimonials → FAQ → footer (WhatsApp 84314 06956). |
 | `/templates/` | Simple template gallery (live demos). |
 | `/templates/<id>/` | Live demo of the template (sample content). |
-| `/create?template=<id>` | **Self-service builder** — no login. User edits names, invites, up to 6 events, venue/map, WhatsApp, photos (client-side resized). Everything autosaves to their browser (`localStorage`). Live preview updates as they type — placeholder templates render client-side from `/tpl/<id>/` raw sources; the Ram Mandir (legacy Framer) template uses `POST /api/preview` which renders through the real generation pipeline server-side. On mobile a floating "Preview" button toggles the preview panel. "Get my website link" posts to `/api/public-website`, which stores minimal data server-side, builds the static page, and returns the public link. |
+| `/create?template=<id>` | **Self-service builder** — no login. User edits names, invitation, up to 6 events, venue/map, WhatsApp, and photos (resized in the browser); drafts autosave to `localStorage`. **Create preview link** posts to `/api/create-preview`, stores the draft in Supabase, and returns a watermarked preview link valid for 24 hours. After Razorpay payment is verified, the preview is published as the couple's permanent website. |
 | `/<slug>/` | Each couple's personalised website. |
 
 > **Only the Ram Mandir template is active right now.** The other six template
@@ -22,9 +22,9 @@ couple themselves (public self-service builder, no login).
 > landing, builder, dashboard and gallery. Remove the flag to re-enable them
 > later.
 
-Pricing shown is launch marketing (₹999 offer, ₹3,999 struck-through) — no
-discount logic implemented. Razorpay payments are planned later; publishing is
-currently free.
+Pricing shown is launch marketing (₹999 offer, ₹3,999 struck-through); no
+discount logic is implemented. Publishing requires a verified ₹999 Razorpay
+payment. Use Razorpay test credentials when exercising checkout.
 
 ## Templates
 
@@ -51,7 +51,7 @@ appears everywhere (dashboard, landing, builder, gallery).
 | `templates/` | Template registry (auto-discovered). Two engines: `legacy-framer` (Ram Mandir — string-patch + slot engine) and `placeholder` (clean `{{TOKEN}}` replacement; events & gallery injected as JSON). |
 | `data/couples.json` | Source of truth — one object per couple (names, parents, events, venue, WhatsApp, photos, story, hashtag, SEO, slug, `template`, `source`: dashboard/`). |
 | `tools/build.js` | Generates `public/<slug>/index.html` per couple using that couple's template engine, plus: the landing page (`public/index.html`), the builder page (`public/create/index.html`, with template registry injected), the raw template sources (`public/tpl/<id>/`), per-template demos (`public/templates/<id>/`), and the couple showcase. |
-| `server.js` | Local server: serves the site, hosts the Dashboard at `/admin`, exposes the local API (auth, couples CRUD incl. template on create, `/api/templates`, uploads, build, publish) **and the public APIs** `POST /api/public-website` (no auth, per-IP rate limit, unique slugs, data-URL image saving, runs build, returns the couple's URL) and `POST /api/preview` (no auth, renders a personal preview through the real pipeline without writing anything — used by the builder's live preview). |
+| `server.js` | Local server: serves the site, hosts the Dashboard at `/admin`, exposes the local API (auth, couples CRUD incl. template on create, `/api/templates`, uploads, build, publish), and handles the public preview and payment flow (`/api/create-preview`, `/api/draft-site`, `/api/publish-preview`, `/api/razorpay/*`). |
 | `admin/` | Dashboard SPA (login-protected). "+ New couple" opens a **template chooser** with live previews; the template chip in the editor switches templates; couples list shows template names. |
 
 ## Workflow (seller flow)
@@ -63,14 +63,15 @@ appears everywhere (dashboard, landing, builder, gallery).
 ## Workflow (customer self-service)
 
 1. Customer opens `/` → browses templates → **Preview** to see a full live demo → **Customise**.
-2. Customer edits the builder; everything autosaves in their browser; live preview syncs as they type.
-3. Customer clicks **Get my website link** → the site builds their page and shows their public link (+ copy / WhatsApp share).
+2. Customer fills in the builder; details autosave in their browser. **Create preview link** saves a watermarked 24-hour preview.
+3. Customer reviews or shares the preview, then completes Razorpay checkout to publish the permanent website.
 
-> Note for deployment: the landing page, builder and demos are fully static and
-> deploy with Vercel. The `POST /api/public-website` endpoint runs on the local
-> server; to enable live creation on the deployed site, deploy that endpoint as
-> a Vercel serverless function backed by a datastore (e.g. Vercel KV) — the
-> local flow is the reference implementation.
+> Note for deployment: the landing page, builder and demos are static, but
+> preview storage and publishing require the API routes plus Supabase and
+> Razorpay configuration. Keep service/payment keys in deployment secrets.
+> Apply the SQL files in `supabase/migrations/` to the Supabase project before
+> using preview checkout or publishing. The migrations create the private
+> `orders` and `couples` tables used to verify payments and publish websites.
 
 ### Cloudflare Workers static deployment
 

@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sita",
   "compatibility_date": "2026-11-26",
+  "compatibility_flags": ["nodejs_compat"],
   "main": "./worker.mjs",
   "assets": {
     "directory": "./public",
@@ -9,6 +10,6 @@
     "run_worker_first": true
   },
   "vars": {
-    "API_ORIGIN": "https://sitaram-weddings.vercel.app"
+    "WEBSITE_PRICE_PAISE": "99900"
   }
 }

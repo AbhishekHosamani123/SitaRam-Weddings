@@ -367,8 +367,9 @@ function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainBundleSr
     city: e.city, note: e.note, venueName: e.venueName, venueAddress: e.venueAddress,
     lat: e.lat, lng: e.lng,
   }))).replace(/</g, "\\u003c");
-  const inline = `<script>window.__WEDDING_EVENTS__=${eventsJson};</script>
-<script src="/mirror/framerusercontent.com/js/wedding-events.js?v=3"></script>`;
+  const closingJson = JSON.stringify(String((c.invitation || {}).closing || "")).replace(/</g, "\\u003c");
+  const inline = `<script>window.__WEDDING_EVENTS__=${eventsJson};window.__WEDDING_CLOSING__=${closingJson};</script>
+<script src="/mirror/framerusercontent.com/js/wedding-events.js?v=10"></script>`;
   html = html.replace("</body>", inline + "\n</body>");
 
   let htmlOut = html;
@@ -521,9 +522,16 @@ function buildPlaceholderPage(couple, tplHtml, tpl, opts = {}) {
     GALLERY_JSON: jsonForScript(gallery),
   };
 
-  const html = tplHtml.replace(/\{\{([A-Z_]+)\}\}/g, (m, key) =>
+  let html = tplHtml.replace(/\{\{([A-Z_]+)\}\}/g, (m, key) =>
     Object.prototype.hasOwnProperty.call(tokens, key) ? tokens[key] : m
   );
+  if (html.includes("invite-closing")) {
+    const closingStyle = `<style id="srw-invitation-closing-fix">
+.invite-closing{box-sizing:border-box;width:100%;max-width:48ch;max-width:min(100%,48ch);margin-inline:auto;white-space:normal!important;overflow-wrap:anywhere;word-break:normal}
+@media(max-width:640px){.invite-closing{max-width:calc(100vw - 32px)}}
+</style>`;
+    html = html.replace("</head>", closingStyle + "\n</head>");
+  }
   return { html: deferImageLoading(html), c };
 }
 
@@ -576,11 +584,99 @@ function weddingEventsScript() {
   };
   function assign() {
     const events = self.__WEDDING_EVENTS__ || [];
+    const closingText = typeof self.__WEDDING_CLOSING__ === 'string'
+      ? self.__WEDDING_CLOSING__.trim()
+      : '';
+    const closingHeadings = [...document.querySelectorAll('[data-framer-name]')]
+      .filter((el) => el.getAttribute('data-framer-name') === 'Looking Forward Heading');
+    let changed = 0;
+    if (closingText) {
+      const closingHeading = closingHeadings.find((el) => el.querySelector('p'));
+      const staleFallback = document.getElementById('srw-closing-message');
+      if (closingHeading && staleFallback) staleFallback.remove();
+      const closingMap = [...document.querySelectorAll('[data-framer-name]')]
+        .find((el) => el.getAttribute('data-framer-name') === 'Location Map');
+      const thingsToKnow = [...document.querySelectorAll('[data-framer-name]')]
+        .find((el) => el.getAttribute('data-framer-name') === 'Things to Know');
+      let closingCopy;
+      let closingSection;
+      if (closingHeading) {
+        closingHeading.style.width = 'min(90vw, 42rem)';
+        closingHeading.style.maxWidth = 'calc(100vw - 32px)';
+        closingHeading.style.boxSizing = 'border-box';
+        closingCopy = closingHeading.querySelector('p');
+      } else {
+        closingSection = staleFallback;
+        if (!closingSection) {
+          closingSection = document.createElement('section');
+          closingSection.id = 'srw-closing-message';
+          closingSection.setAttribute('aria-label', 'Closing message');
+          const fallbackCopy = document.createElement('p');
+          closingSection.appendChild(fallbackCopy);
+        }
+        closingSection.style.width = 'min(90vw, 42rem)';
+        closingSection.style.maxWidth = 'calc(100vw - 32px)';
+        closingSection.style.boxSizing = 'border-box';
+        closingSection.style.position = thingsToKnow && thingsToKnow.parentElement ? 'absolute' : 'relative';
+        closingSection.style.left = '50%';
+        closingSection.style.transform = 'translateX(-50%)';
+        closingSection.style.textAlign = 'center';
+        if (thingsToKnow && thingsToKnow.parentElement) {
+          thingsToKnow.parentElement.insertBefore(closingSection, thingsToKnow);
+        } else if (!closingSection.parentNode) {
+          document.body.appendChild(closingSection);
+        }
+        closingCopy = closingSection.querySelector('p');
+      }
+      if (closingCopy) {
+        closingCopy.style.boxSizing = 'border-box';
+        closingCopy.style.width = '100%';
+        closingCopy.style.maxWidth = 'min(100%, 42rem)';
+        closingCopy.style.margin = '0 auto';
+        closingCopy.style.whiteSpace = 'normal';
+        closingCopy.style.overflowWrap = 'anywhere';
+        closingCopy.style.wordBreak = 'normal';
+        if (!closingHeading) {
+          closingCopy.style.fontFamily = '"IvyOra Display Medium", "IvyOra Display Medium Placeholder", sans-serif';
+          closingCopy.style.fontSize = '21px';
+          closingCopy.style.fontWeight = '500';
+          closingCopy.style.lineHeight = '1.2';
+          closingCopy.style.color = 'rgb(95, 37, 15)';
+        }
+        if (closingCopy.textContent !== closingText) {
+          closingCopy.textContent = closingText;
+          changed++;
+        }
+      }
+      if (closingSection && closingMap && thingsToKnow && thingsToKnow.parentElement) {
+        const parentRect = thingsToKnow.parentElement.getBoundingClientRect();
+        const mapRect = closingMap.getBoundingClientRect();
+        const sectionHeight = closingSection.getBoundingClientRect().height;
+        closingSection.style.top = (mapRect.top - parentRect.top - sectionHeight - 16) + 'px';
+      }
+      if (closingMap) {
+        closingMap.style.translate = 'none';
+        if (thingsToKnow) thingsToKnow.style.translate = 'none';
+        const clearance = 16;
+        const shift = closingHeading
+          ? Math.max(0, closingHeading.getBoundingClientRect().bottom
+            + clearance - closingMap.getBoundingClientRect().top)
+          : 0;
+        if (shift > 0) closingMap.style.translate = '0 ' + shift + 'px';
+        if (thingsToKnow) {
+          const detailsShift = Math.max(0, closingMap.getBoundingClientRect().bottom
+            + clearance - thingsToKnow.getBoundingClientRect().top);
+          if (detailsShift > 0) thingsToKnow.style.translate = '0 ' + detailsShift + 'px';
+        }
+      }
+    } else {
+      const fallback = document.getElementById('srw-closing-message');
+      if (fallback) fallback.remove();
+    }
     const cards = [...document.querySelectorAll('[data-framer-name]')]
       .filter((timeline) => /Wedding Timeline$/.test(timeline.getAttribute('data-framer-name') || ''))
       .flatMap((timeline) => [...timeline.querySelectorAll('div[data-framer-name]')])
       .filter((el) => /^[1-6]$/.test(el.getAttribute('data-framer-name')) && el.querySelector('p'));
-    let changed = 0;
     for (const card of cards) {
       const n = +card.getAttribute('data-framer-name');
       const ev = events[n - 1];
@@ -605,9 +701,12 @@ function weddingEventsScript() {
     const mapArea = map && map.parentElement;
     const venue = events[0];
     if (map && mapArea && venue) {
-      const locationInfo = mapArea.parentElement && mapArea.parentElement.children[1];
-      const venueCard = locationInfo && locationInfo.children[0];
-      const locationButtons = locationInfo && locationInfo.children[1];
+      const locationLayout = mapArea.parentElement;
+      const siblings = locationLayout ? [...locationLayout.children].filter((el) => el !== mapArea) : [];
+      const locationButtons = siblings.find((el) =>
+        [...el.querySelectorAll('button')].some((button) => /^Location(?:\\s|$)/.test(button.textContent.trim()))
+      );
+      const venueCard = siblings.find((el) => el !== locationButtons && el.children.length >= 2);
       const venueName = venue.venueName || venue.name || '';
       const streetAddress = venue.venueAddress || '';
       const cityParts = (venue.city || '').split(',').map((part) => part.trim()).filter(Boolean);
@@ -616,10 +715,8 @@ function weddingEventsScript() {
       )].filter(Boolean).join(', ');
       if (venueName && venueCard && venueCard.children[0]) venueCard.children[0].textContent = venueName;
       if (venueAddress && venueCard && venueCard.children[1]) venueCard.children[1].textContent = venueAddress;
-      if (locationButtons && [...locationButtons.querySelectorAll('button')].some((button) => /^Location(?:\\s|$)/.test(button.textContent.trim()))) {
+      if (locationButtons) {
         locationButtons.style.display = 'none';
-        locationInfo.style.justifyContent = 'center';
-        locationInfo.style.flex = '0 1 36%';
       }
 
       const query = venue.lat && venue.lng
@@ -631,25 +728,31 @@ function weddingEventsScript() {
         mapsLink.href = mapsUrl;
         mapsLink.setAttribute('aria-label', 'Open ' + (venueName || 'wedding venue') + ' in Google Maps');
       }
-      map.setAttribute('role', 'link');
-      map.setAttribute('tabindex', '0');
-      map.setAttribute('aria-label', 'Open ' + (venueName || 'wedding venue') + ' in Google Maps');
-      mapArea.style.cursor = 'pointer';
-      mapArea.dataset.googleMapsUrl = mapsUrl;
-      if (!mapArea.__weddingMapLinkBound) {
-        const openMap = (event) => {
-          if (event.target.closest && event.target.closest('a, button')) return;
-          window.open(mapArea.dataset.googleMapsUrl, '_blank', 'noopener,noreferrer');
-        };
-        mapArea.addEventListener('click', openMap);
-        map.addEventListener('keydown', (event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            window.open(mapArea.dataset.googleMapsUrl, '_blank', 'noopener,noreferrer');
-          }
-        });
-        mapArea.__weddingMapLinkBound = true;
+      const mapTitle = 'Map showing ' + (venueName || venueAddress || 'wedding venue');
+      const embedUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(query) + '&output=embed';
+      let mapFrame = map.querySelector('iframe[data-wedding-map]');
+      if (!mapFrame) {
+        map.innerHTML = '';
+        mapFrame = document.createElement('iframe');
+        mapFrame.dataset.weddingMap = 'true';
+        mapFrame.setAttribute('loading', 'lazy');
+        mapFrame.setAttribute('allowfullscreen', '');
+        mapFrame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+        mapFrame.style.position = 'absolute';
+        mapFrame.style.inset = '0';
+        mapFrame.style.width = '100%';
+        mapFrame.style.height = '100%';
+        mapFrame.style.border = '0';
+        mapFrame.style.zIndex = '1000';
+        map.appendChild(mapFrame);
       }
+      mapFrame.title = mapTitle;
+      if (mapFrame.src !== embedUrl) mapFrame.src = embedUrl;
+      map.setAttribute('role', 'region');
+      map.setAttribute('aria-label', mapTitle);
+      map.style.position = 'relative';
+      map.style.minHeight = '320px';
+      map.style.overflow = 'hidden';
     }
     return changed;
   }
@@ -659,13 +762,20 @@ function weddingEventsScript() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
   window.addEventListener('load', run);
-  const stop = Date.now() + 12000;
+  const stop = Date.now() + 30000;
+  let observerTimer;
   const observer = new MutationObserver(() => {
     if (Date.now() > stop) { observer.disconnect(); return; }
-    run();
+    clearTimeout(observerTimer);
+    observerTimer = setTimeout(run, 50);
   });
-  const main = document.getElementById('main') || document.body;
-  if (main) observer.observe(main, { childList: true, subtree: true, characterData: true });
+  const root = document.documentElement;
+  if (root) observer.observe(root, { childList: true, subtree: true, characterData: true });
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(run, 100);
+  });
   self.__WD_APPLY__ = function (events) {
     if (Array.isArray(events)) self.__WEDDING_EVENTS__ = events;
     return assign();
