@@ -279,21 +279,19 @@ function commonRules(c) {
   return r;
 }
 
+// Ram Mandir customer-photo positions ONLY — matching the original
+// rammandir.framer.website. Everything else in the template (sun, sky,
+// clouds, mountains, mandala, pillars) is decorative artwork and must
+// never be substituted, so those tokens are deliberately absent here:
+//   hero      → the big couple photo card (photo frame in the location
+//               & countdown section, frame token fXdV…)
+//   portrait  → photo inside the framed message card (Meet the Couple)
+//   bridePhoto/groomPhoto → kept for data-compat; the Ram Mandir design
+//               has no individual bride/groom frames, so no tokens.
 const IMG_SLOTS = {
-  hero: [
-    "ELVgHUKqtqAl9gf1nwbYhSeTg.webp",
-    "qTlCAkdnbuZVEx4RAWSlgsGHX0.webp",
-    "BYAsD8Youh2KSQp1YWLBPEg8U.webp",
-    "w2VucNwOfPZvxA8ibgdnaWF7T4.webp",
-  ],
-  bridePhoto: [
-    "jv9Y5c65dupWuUvOrLUvDm6o.webp",
-    "UmHP4DGOVhAoz2Wx4tcMvgZoBc.webp",
-  ],
-  groomPhoto: [
-    "WAxILXJh5vxiTnOtbAVwuxo0PsQ.webp",
-    "vo85LJWiG7KY5sTcDsBhG1aEc.webp",
-  ],
+  hero: ["fXdVaVM1Iocp7HSsFNQd7A9zHrw.webp"],
+  bridePhoto: [],
+  groomPhoto: [],
   portrait: ["nGPy0RPGbGwAd8w8op4XKveKWM.webp"],
 };
 
