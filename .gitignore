@@ -18,3 +18,5 @@ public/mirror/framerusercontent.com/sites/*/pv-*.mjs
 # wrangler local state + test screenshots
 .wrangler/
 _tools/rzp_shots/
+_tools/e2e_images.json
+_tools/e2e_context.json
