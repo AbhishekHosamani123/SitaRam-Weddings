@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wedding Dashboard</title>
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/admin/style.css?v=4">
+<link rel="stylesheet" href="/admin/style.css?v=5">
 </head>
 <body>
 
@@ -245,32 +245,65 @@
           </div>
         </section>
 
-        <!-- CUSTOMERS (registrations) -->
+        <!-- CUSTOMERS (orders & leads) -->
         <section class="pane" data-pane="customers">
+          <div class="stat-row" id="orderStats"></div>
+
           <div class="card">
             <div class="card-head">
-              <h3>All customers / registrations</h3>
-              <span class="quiet" id="customerCount"></span>
+              <h3>✅ Completed orders — live websites</h3>
+              <span class="quiet" id="paidCount"></span>
+              <button class="btn small" id="refreshOrdersBtn" type="button" title="Reload orders and leads">⟳ Refresh</button>
             </div>
             <div style="overflow-x:auto">
-              <table class="cust-table" id="custTable">
+              <table class="cust-table" id="paidTable">
                 <thead><tr>
-                  <th>Couple</th><th>Contact</th><th>Template</th><th>Source</th><th>Status</th><th>Created</th><th>Link</th>
+                  <th>Couple</th><th>Contact</th><th>Template</th><th>Paid on</th><th>Live link</th><th>Status</th>
                 </tr></thead>
                 <tbody></tbody>
               </table>
             </div>
           </div>
+
+          <div class="card hidden" id="paidPendingCard">
+            <div class="card-head">
+              <h3>⏳ Paid — website not live yet</h3>
+              <span class="quiet">Payment received but not published yet — follow up.</span>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="cust-table" id="paidPendingTable">
+                <thead><tr><th>Couple</th><th>Phone</th><th>Paid on</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-head">
-              <h3>Preview leads</h3>
+              <h3>👀 Tried but didn't purchase</h3>
               <span class="quiet" id="leadCount"></span>
             </div>
-            <p class="quiet">Contact details from preview requests. Unpaid wedding draft data expires after 24 hours; leads remain here until deleted.</p>
+            <p class="quiet">People who built a wedding preview but never completed the checkout. Their preview draft expires after 24 hours; the contact details stay here until deleted.</p>
             <div style="overflow-x:auto">
               <table class="cust-table" id="leadTable">
                 <thead><tr>
-                  <th>Couple</th><th>Phone</th><th>Payment</th><th>Created</th><th>Action</th>
+                  <th>Couple</th><th>Phone</th><th>First tried</th><th>Last activity</th><th>Action</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>All registrations</h3>
+              <span class="quiet" id="customerCount"></span>
+            </div>
+            <p class="quiet">Every couple record — self-serve websites plus admin-created drafts and the demo.</p>
+            <div style="overflow-x:auto">
+              <table class="cust-table" id="custTable">
+                <thead><tr>
+                  <th>Couple</th><th>Contact</th><th>Template</th><th>Source</th><th>Status</th><th>Created</th><th>Link</th>
                 </tr></thead>
                 <tbody></tbody>
               </table>
@@ -307,6 +340,6 @@
   </div>
 </div>
 
-<script src="/admin/app.js?v=5"></script>
+<script src="/admin/app.js?v=6"></script>
 </body>
 </html>

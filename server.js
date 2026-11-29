@@ -334,11 +334,18 @@ async function apiLeads(res) {
     res.writeHead(503, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Preview leads require the configured Supabase database." }));
     return;
   }
-  const { json } = await SB.select("leads", {
-    select: "id,couple_names,phone,payment_status,created_at,updated_at,paid_at",
-    order: "created_at.desc",
-  });
-  res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify({ leads: json || [] }));
+  const [{ json: leads }, { json: drafts }] = await Promise.all([
+    SB.select("leads", {
+      select: "id,couple_names,phone,payment_status,created_at,updated_at,paid_at",
+      order: "created_at.desc",
+    }),
+    // published drafts know which lead ended up with a live website
+    SB.select("preview_drafts", { select: "lead_id,couple_slug,status", eq: { status: "published" } }),
+  ]);
+  const slugByLead = new Map();
+  for (const d of drafts || []) if (d.lead_id && d.couple_slug) slugByLead.set(d.lead_id, d.couple_slug);
+  const rows = (leads || []).map((l) => ({ ...l, published_slug: slugByLead.get(l.id) || null }));
+  res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify({ leads: rows }));
 }
 
 async function apiDeleteLead(res, id) {

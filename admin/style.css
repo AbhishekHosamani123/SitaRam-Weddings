@@ -287,3 +287,18 @@ code { background: #f3e9dc; padding: 1px 6px; border-radius: 6px; font-size: 12p
 .cust-table tr:last-child td { border-bottom: 0; }
 .cust-table a { color: var(--brand); text-decoration: none; font-weight: 600; }
 .cust-table a:hover { text-decoration: underline; }
+
+/* ---------- orders & leads ---------- */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.stat-n { font-size: 26px; font-weight: 700; font-family: Georgia, serif; color: var(--ink); line-height: 1.15; }
+.stat-l { font-size: 11.5px; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
+.stat.ok .stat-n { color: var(--ok); }
+.stat.warn .stat-n { color: #b8860b; }
+.stat.muted .stat-n { color: var(--muted); }
+.badge { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.badge.live { background: #e0f2e4; color: var(--ok); }
+.badge.off { background: #f3e9dc; color: var(--muted); }
+.btn.copy { padding: 2px 8px; font-size: 11.5px; color: var(--muted); }
+.btn.copy:hover { color: var(--brand); border-color: var(--brand); }
+.card-head .btn.small { margin-left: 10px; }

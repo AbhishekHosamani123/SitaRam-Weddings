@@ -156,38 +156,132 @@
         <td>${link}</td>`;
       tbody.appendChild(tr);
     }
+    renderOrders();
+  }
+
+  // completed orders (paid & live), paid-but-unpublished, unpaid leads
+  function liveUrl(slug) {
+    return `${SITE_URL}/${slug}/`;
+  }
+
+  function renderOrders() {
+    const paid = [...state.couples]
+      .filter((c) => c.paymentStatus === "paid")
+      .sort((a, b) => (b.paidAt || b.createdAt || 0) - (a.paidAt || a.createdAt || 0));
+    const livePhones = new Set(paid.map((c) => String(c.contact || "")));
+    // paid lead counts as "not live" only when it never produced a live website
+    const paidPending = state.leads.filter((l) =>
+      l.payment_status === "paid" && !l.published_slug && !livePhones.has(String(l.phone || "")));
+    const unpaidLeads = [...state.leads]
+      .filter((l) => l.payment_status !== "paid")
+      .sort((a, b) => Date.parse(b.updated_at || b.created_at || "") - Date.parse(a.updated_at || a.created_at || ""));
+
+    // summary cards
+    const stats = $("orderStats");
+    if (stats) {
+      const items = [
+        { n: paid.length, label: "Completed orders", cls: "" },
+        { n: paid.filter((c) => c.active !== false).length, label: "Live websites", cls: "ok" },
+        { n: paidPending.length, label: "Paid · not live yet", cls: "warn" },
+        { n: unpaidLeads.length, label: "Tried, didn't buy", cls: "muted" },
+      ];
+      stats.innerHTML = items.map((s) =>
+        `<div class="stat ${s.cls}"><span class="stat-n">${s.n}</span><span class="stat-l">${esc(s.label)}</span></div>`).join("");
+    }
+
+    // completed orders — live links
+    const paidBody = document.querySelector("#paidTable tbody");
+    if (paidBody) {
+      $("paidCount").textContent = paid.length ? `${paid.length} order${paid.length === 1 ? "" : "s"} · ₹999 each` : "No completed orders yet";
+      paidBody.innerHTML = "";
+      for (const c of paid) {
+        const tpl = state.templates.find((t) => t.id === (c.template || "ram-mandir"));
+        const names = `${c.bride.firstName || "?"} & ${c.groom.firstName || "?"}`;
+        const paidOn = c.paidAt ? new Date(c.paidAt).toLocaleString() : c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "—";
+        const url = liveUrl(c.slug);
+        const link = c.slug
+          ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(SITE_URL.replace("https://", "") + "/" + c.slug + "/")}</a>
+             <button class="btn small copy" type="button" data-copy="${esc(url)}" title="Copy link">⧉ copy</button>`
+          : "—";
+        const badge = c.active !== false ? `<span class="badge live">Live</span>` : `<span class="badge off">Off</span>`;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${esc(names)}</strong></td>
+          <td>${esc(c.contact || "—")}</td>
+          <td>${esc(tpl ? tpl.name : (c.template || "Ram Mandir"))}</td>
+          <td>${paidOn}</td>
+          <td>${link}</td>
+          <td>${badge}</td>`;
+        paidBody.appendChild(tr);
+      }
+    }
+
+    // paid but the website was never published
+    const pendingCard = $("paidPendingCard");
+    if (pendingCard) {
+      pendingCard.classList.toggle("hidden", !paidPending.length);
+      const tbody = document.querySelector("#paidPendingTable tbody");
+      tbody.innerHTML = "";
+      for (const l of paidPending) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${esc(l.couple_names || "—")}</strong></td>
+          <td><a href="tel:${esc(l.phone || "")}">${esc(l.phone || "—")}</a></td>
+          <td>${l.paid_at ? new Date(l.paid_at).toLocaleString() : "—"}</td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    renderLeads(unpaidLeads);
   }
 
   async function loadLeads() {
     try {
       const data = await apiJson("/api/leads");
       state.leads = data.leads || [];
-      renderLeads();
+      renderOrders();
     } catch (err) {
       state.leads = [];
-      renderLeads();
+      renderOrders();
       toast("Could not load preview leads: " + (err.message || "request failed"), true);
     }
   }
 
-  function renderLeads() {
+  function renderLeads(leads) {
     const tbody = document.querySelector("#leadTable tbody");
     if (!tbody) return;
-    const leads = [...state.leads].sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
     $("leadCount").textContent = leads.length + " total";
     tbody.innerHTML = "";
     for (const lead of leads) {
       const tr = document.createElement("tr");
-      const created = lead.created_at ? new Date(lead.created_at).toLocaleString() : "—";
+      const created = lead.created_at ? new Date(lead.created_at).toLocaleDateString() : "—";
+      const activity = lead.updated_at ? new Date(lead.updated_at).toLocaleString() : created;
       tr.innerHTML = `
         <td><strong>${esc(lead.couple_names || "—")}</strong></td>
         <td><a href="tel:${esc(lead.phone || "")}">${esc(lead.phone || "—")}</a></td>
-        <td>${lead.payment_status === "paid" ? "Paid" : "Unpaid"}</td>
         <td>${esc(created)}</td>
+        <td>${esc(activity)}</td>
         <td><button class="btn small danger" type="button" data-delete-lead="${esc(lead.id)}">Delete</button></td>`;
       tbody.appendChild(tr);
     }
   }
+
+  // copy a live website link to the clipboard
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-copy]");
+    if (!btn) return;
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy);
+      toast("Link copied ✔");
+    } catch {
+      toast("Could not copy — long-press the link instead", true);
+    }
+  });
+
+  $("refreshOrdersBtn").onclick = async () => {
+    await Promise.all([loadCouples(), loadLeads()]);
+    toast("Orders & leads refreshed ✔");
+  };
 
   document.querySelector("#leadTable tbody").addEventListener("click", (event) => {
     const button = event.target.closest("[data-delete-lead]");
@@ -221,7 +315,7 @@
     photos: "Affects: hero banner · couple portraits · photo gallery",
     story: "Affects: story message · weather/staff/parking cards",
     seo: "Affects: browser tab title · share links · URL (slug)",
-    customers: "All registrations — contact numbers, templates, status, links",
+    customers: "Completed orders & live links · paid but unpublished · people who tried but didn't purchase",
   };
 
   function setVal(id, v) {
