@@ -369,7 +369,7 @@ function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainBundleSr
   }))).replace(/</g, "\\u003c");
   const closingJson = JSON.stringify(String((c.invitation || {}).closing || "")).replace(/</g, "\\u003c");
   const inline = `<script>window.__WEDDING_EVENTS__=${eventsJson};window.__WEDDING_CLOSING__=${closingJson};</script>
-<script src="/mirror/framerusercontent.com/js/wedding-events.js?v=10"></script>`;
+<script src="/mirror/framerusercontent.com/js/wedding-events-v10.js?v=10"></script>`;
   html = html.replace("</body>", inline + "\n</body>");
 
   let htmlOut = html;
