@@ -135,6 +135,8 @@ textarea{resize:vertical}
   .preview-stage{height:60vh;min-height:420px}
   .row2,.row3{grid-template-columns:1fr}
   .photos-grid{grid-template-columns:repeat(2,1fr)}
+  /* hero spans the full width here, so it needs its own height */
+  .photo-slot.slot-hero{grid-row:span 1;aspect-ratio:1}
 }
 @media(max-width:640px){.top-cta .cta-label{display:none}}
 /* mobile preview FAB */
@@ -377,8 +379,36 @@ a { color: var(--brand-dark); }
   border-color: #d5c2bb;
   background: #fff;
 }
+/* 1 big main-photo slot, smaller slots around it */
+.photo-slot.slot-hero {
+  grid-column: span 2;
+  grid-row: span 3;
+  aspect-ratio: auto;
+  border-style: solid;
+  border-color: var(--brand);
+}
+.photo-slot.slot-hero .phint { font-size: 13.5px; font-weight: 600; color: var(--brand-dark); }
+.photo-slot.slot-hero .main-badge {
+  position: absolute; top: 8px; left: 8px; z-index: 2;
+  background: var(--grad); color: #fff; border-radius: 999px;
+  padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+}
 .photo-slot .phint { color: var(--muted); font-size: 12px; }
 .photo-slot.has { border-color: var(--brand); }
+/* bulk upload bar */
+.bulk-bar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px; margin-bottom: 12px;
+  border: 1px dashed var(--brand); border-radius: 12px; background: #fff9f7;
+}
+.bulk-btn {
+  min-height: 40px; padding: 9px 14px; border-radius: 10px;
+  background: var(--brand-dark); color: #fff; cursor: pointer;
+  display: inline-flex; align-items: center; font-weight: 600;
+  transition: background-color .16s ease;
+}
+.bulk-btn:hover { background: #71303b; }
+.bulk-bar .sub { flex: 1; min-width: 200px; }
 .photo-count {
   border-color: var(--line);
   background: #fff;
@@ -532,6 +562,7 @@ a { color: var(--brand-dark); }
   .row2, .row3 { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #form > .card { padding: 22px 0; }
   .photos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .photo-slot.slot-hero { grid-row: span 1; aspect-ratio: 1; }
   .preview-head { flex-wrap: wrap; }
   .preview-stage { min-height: 400px; }
   .mobile-preview-btn { right: 14px; bottom: 14px; min-height: 46px; }
@@ -652,9 +683,14 @@ a { color: var(--brand-dark); }
           <h3><span class="no">6</span> Photos</h3>
           <div
             style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <p class="sub" style="margin:0">Add up to 10 photos. Images are resized in your browser.</p>
+            <p class="sub" style="margin:0">Add up to 10 photos — the <b>big slot</b> is your main hero image, the smaller slots are the surrounding portraits &amp; gallery. Images are resized in your browser.</p>
             <span class="photo-count" id="photoCount">Photos: <b id="photoCountNum">0</b> /
               10</span>
+          </div>
+          <div class="bulk-bar">
+            <label class="bulk-btn" for="bulkInput">📁 Bulk upload photos</label>
+            <p class="sub" style="margin:0">Select up to 10 photos in one go — the <b>1st becomes the main banner</b>, the next 9 fill the surrounding slots.</p>
+            <input type="file" id="bulkInput" accept="image/*" multiple hidden>
           </div>
           <div class="photos-grid" id="photosGrid"></div>
         </div>
@@ -887,7 +923,7 @@ a { color: var(--brand-dark); }
 
       /* ---------- photos ---------- */
       var PHOTO_SLOTS = [
-        ["hero", "Hero banner"], ["bridePhoto", "Bride portrait"], ["groomPhoto", "Groom portrait"],
+        ["hero", "Main photo — hero banner"], ["bridePhoto", "Bride portrait"], ["groomPhoto", "Groom portrait"],
         ["portrait", "Couple portrait"], ["gallery1", "Gallery 1"], ["gallery2", "Gallery 2"],
         ["gallery3", "Gallery 3"], ["gallery4", "Gallery 4"], ["gallery5", "Gallery 5"], ["gallery6", "Gallery 6"]
       ];
@@ -902,12 +938,14 @@ a { color: var(--brand-dark); }
         grid.innerHTML = "";
         PHOTO_SLOTS.forEach(function (pair) {
           var slot = pair[0], label = pair[1];
+          var isHero = slot === "hero";
           var div = document.createElement("div");
-          div.className = "photo-slot" + (state.images[slot] ? " has" : "");
+          div.className = "photo-slot" + (isHero ? " slot-hero" : "") + (state.images[slot] ? " has" : "");
           var src = state.images[slot] || "";
           div.innerHTML =
             (src ? '<img src="' + src + '" alt="">' : "") +
             (src ? '<button type="button" class="rm" data-slot="' + slot + '" title="Remove">✕</button>' : "") +
+            (isHero ? '<span class="main-badge">Main photo</span>' : "") +
             '<div class="phint">Add photo<br>' + label + '</div>' +
             '<input type="file" accept="image/*" aria-label="Upload ' + esc(label) + '" data-slot="' + slot + '">';
           grid.appendChild(div);
@@ -930,11 +968,11 @@ a { color: var(--brand-dark); }
         });
         updatePhotoCount();
       }
-      function downscale(file, cb) {
+      function downscale(file, cb, maxDim, quality) {
+        var MAX = maxDim || 1000, Q = quality || 0.82;
         var img = new Image();
         var url = URL.createObjectURL(file);
         img.onload = function () {
-          var MAX = 1000;
           var w = img.width, h = img.height;
           if (w > MAX || h > MAX) {
             var r = Math.min(MAX / w, MAX / h);
@@ -944,11 +982,36 @@ a { color: var(--brand-dark); }
           c.width = w; c.height = h;
           c.getContext("2d").drawImage(img, 0, 0, w, h);
           URL.revokeObjectURL(url);
-          cb(c.toDataURL("image/jpeg", 0.82));
+          cb(c.toDataURL("image/jpeg", Q));
         };
         img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
         img.src = url;
       }
+
+      /* bulk upload — 1st photo becomes the main banner, the next 9 fill the
+         surrounding slots (bride, groom, portrait, gallery 1-6) in order */
+      var BULK_ORDER = ["bridePhoto", "groomPhoto", "portrait", "gallery1", "gallery2", "gallery3", "gallery4", "gallery5", "gallery6"];
+      $("bulkInput").addEventListener("change", function () {
+        var files = Array.prototype.slice.call(this.files || []);
+        this.value = "";
+        if (!files.length) return;
+        var skipped = 0;
+        if (files.length > 10) { skipped = files.length - 10; files = files.slice(0, 10); }
+        var plan = [["hero", files[0]]];
+        for (var i = 1; i < files.length; i++) plan.push([BULK_ORDER[i - 1], files[i]]);
+        var done = 0;
+        plan.forEach(function (p) {
+          downscale(p[1], function (dataUrl) {
+            if (dataUrl) state.images[p[0]] = dataUrl;
+            done++;
+            if (done === plan.length) {
+              saveDraft(); renderPhotos(); schedulePreview();
+              if (skipped) toast("Added " + plan.length + " photos — only the first 10 were used.", "err");
+              else toast(plan.length + " photos added — the 1st is your main banner.", "ok");
+            }
+          }, 900, 0.8);
+        });
+      });
 
       /* ---------- review summary ---------- */
       function renderReview() {
