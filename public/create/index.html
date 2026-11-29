@@ -135,6 +135,8 @@ textarea{resize:vertical}
   .preview-stage{height:60vh;min-height:420px}
   .row2,.row3{grid-template-columns:1fr}
   .photos-grid{grid-template-columns:repeat(2,1fr)}
+  /* hero spans the full width here, so it needs its own height */
+  .photo-slot.slot-hero{grid-row:span 1;aspect-ratio:1}
 }
 @media(max-width:640px){.top-cta .cta-label{display:none}}
 /* mobile preview FAB */
@@ -370,6 +372,20 @@ a { color: var(--brand-dark); }
   border-color: #d5c2bb;
   background: #fff;
 }
+/* 1 big main-photo slot, smaller slots around it */
+.photo-slot.slot-hero {
+  grid-column: span 2;
+  grid-row: span 3;
+  aspect-ratio: auto;
+  border-style: solid;
+  border-color: var(--brand);
+}
+.photo-slot.slot-hero .phint { font-size: 13.5px; font-weight: 600; color: var(--brand-dark); }
+.photo-slot.slot-hero .main-badge {
+  position: absolute; top: 8px; left: 8px; z-index: 2;
+  background: var(--grad); color: #fff; border-radius: 999px;
+  padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+}
 .photo-slot .phint { color: var(--muted); font-size: 12px; }
 .photo-slot.has { border-color: var(--brand); }
 .photo-count {
@@ -525,6 +541,7 @@ a { color: var(--brand-dark); }
   .row2, .row3 { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #form > .card { padding: 22px 0; }
   .photos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .photo-slot.slot-hero { grid-row: span 1; aspect-ratio: 1; }
   .preview-head { flex-wrap: wrap; }
   .preview-stage { min-height: 400px; }
   .mobile-preview-btn { right: 14px; bottom: 14px; min-height: 46px; }
@@ -645,7 +662,7 @@ a { color: var(--brand-dark); }
           <h3><span class="no">6</span> Photos</h3>
           <div
             style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <p class="sub" style="margin:0">Add up to 10 photos. Images are resized in your browser.</p>
+            <p class="sub" style="margin:0">Add up to 10 photos — the <b>big slot</b> is your main hero image, the smaller slots are the surrounding portraits &amp; gallery. Images are resized in your browser.</p>
             <span class="photo-count" id="photoCount">Photos: <b id="photoCountNum">0</b> /
               10</span>
           </div>
@@ -880,7 +897,7 @@ a { color: var(--brand-dark); }
 
       /* ---------- photos ---------- */
       var PHOTO_SLOTS = [
-        ["hero", "Hero banner"], ["bridePhoto", "Bride portrait"], ["groomPhoto", "Groom portrait"],
+        ["hero", "Main photo — hero banner"], ["bridePhoto", "Bride portrait"], ["groomPhoto", "Groom portrait"],
         ["portrait", "Couple portrait"], ["gallery1", "Gallery 1"], ["gallery2", "Gallery 2"],
         ["gallery3", "Gallery 3"], ["gallery4", "Gallery 4"], ["gallery5", "Gallery 5"], ["gallery6", "Gallery 6"]
       ];
@@ -895,12 +912,14 @@ a { color: var(--brand-dark); }
         grid.innerHTML = "";
         PHOTO_SLOTS.forEach(function (pair) {
           var slot = pair[0], label = pair[1];
+          var isHero = slot === "hero";
           var div = document.createElement("div");
-          div.className = "photo-slot" + (state.images[slot] ? " has" : "");
+          div.className = "photo-slot" + (isHero ? " slot-hero" : "") + (state.images[slot] ? " has" : "");
           var src = state.images[slot] || "";
           div.innerHTML =
             (src ? '<img src="' + src + '" alt="">' : "") +
             (src ? '<button type="button" class="rm" data-slot="' + slot + '" title="Remove">✕</button>' : "") +
+            (isHero ? '<span class="main-badge">Main photo</span>' : "") +
             '<div class="phint">Add photo<br>' + label + '</div>' +
             '<input type="file" accept="image/*" aria-label="Upload ' + esc(label) + '" data-slot="' + slot + '">';
           grid.appendChild(div);
