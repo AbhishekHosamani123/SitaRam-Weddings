@@ -6,6 +6,8 @@
  * which fetches them from the ASSETS binding.
  */
 
+import SYNC from "../../lib/legacy-sync.js";
+
 export const SITE_SUBDIR_ID = "1Jnwf2uoy3TohI0oOnOtPi";
 export const PAGE_BUNDLE = "VR998DU3WSRaZIpYrcWhMoQxMWGXSrJFDK6jx2eUMjE.DKHZzuKc.v3.mjs";
 export const MAIN_BUNDLE = "script_main.BNALTGIK.v3.mjs";
@@ -38,66 +40,25 @@ function deferImageLoading(html) {
   );
 }
 
-function applyNames(src, c) {
+// `kind` is "html" (server markup) or "js" (Framer page bundle): values are
+// escaped for that target so both render exactly the same text.
+function applyNames(src, c, kind = "html") {
   let out = src;
-  const b = c.bride.firstName, g = c.groom.firstName;
+  const esc = kind === "html" ? SYNC.htmlText : SYNC.jsText;
+  const b = esc(c.bride.firstName), g = esc(c.groom.firstName);
   out = out.split("`Sita`").join("`" + b + "`").split(">Sita<").join(">" + b + "<");
   out = out.split("`Ram`").join("`" + g + "`").split(">Ram<").join(">" + g + "<");
   return out;
 }
 
-function applyLayerNames(src, c) {
+function applyLayerNames(src, c, kind = "html") {
   let out = src;
+  const esc = kind === "html" ? SYNC.htmlText : SYNC.jsText;
   for (const dash of [" — ", "â€” "]) {
-    out = out.split(dash + "Sita").join(dash + c.bride.firstName);
-    out = out.split(dash + "Ram").join(dash + c.groom.firstName);
+    out = out.split(dash + "Sita").join(dash + esc(c.bride.firstName));
+    out = out.split(dash + "Ram").join(dash + esc(c.groom.firstName));
   }
   return out;
-}
-
-function applyParents(src, parents) {
-  let out = src;
-  if (!parents) return out;
-  out = out.split("Shri. Rajmani Pathak &amp; Smt. Ambika Pathak").join(parents.replace(/&/g, "&amp;"));
-  out = out.split("Shri. Rajmani Pathak & Smt. Ambika Pathak").join(parents);
-  return out;
-}
-
-// ---------------------------------------------------------------------------
-// event slot engine (legacy-framer only)
-// ---------------------------------------------------------------------------
-const CARD_NAME_RE = /<div class="framer-[a-z0-9]+" data-framer-name="([1-6])" style="will-change:transform/g;
-const CARD_MAX_LEN = 7000;
-
-function applyEventSlots(html, events) {
-  const slots = (events || []).slice(0, 6);
-  const found = [];
-  const re = new RegExp(CARD_NAME_RE.source, "g");
-  let m;
-  while ((m = re.exec(html))) found.push({ slot: +m[1], start: m.index });
-
-  for (let i = found.length - 1; i >= 0; i--) {
-    const { slot, start } = found[i];
-    const ev = slots[slot - 1];
-    const end = Math.min(html.length, start + CARD_MAX_LEN);
-    let seg = html.slice(start, end);
-
-    if (!ev) {
-      seg = seg.replace("style=\"will-change:transform", "style=\"display:none!important;will-change:transform");
-    } else {
-      const pairs = [
-        ["Shaadi", ev.name || "Shaadi"],
-        ["Friday", ev.day || "Friday"],
-        ["6 Pm Onwards", ev.time || "6 Pm Onwards"],
-        ["29th Aug 2026", ev.dateLabel || "29th Aug 2026"],
-        ["Pune, Maharashtra", ev.city || "Pune, Maharashtra"],
-        ["More details below", ev.note || "More details below"],
-      ];
-      for (const [from, to] of pairs) seg = seg.split(from).join(to);
-    }
-    html = html.slice(0, start) + seg + html.slice(end);
-  }
-  return html;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +84,9 @@ function commonRules(c) {
     r.push(["Full street address, city, state, ZIP", main.venueAddress]);
     r.push(["Full street address", main.venueAddress]);
   }
-  if (main.lat && main.lng) {
+  // coordinates also land in numeric JS literals — accept plain numbers only
+  const isCoord = (v) => /^-?\d{1,3}(?:\.\d+)?$/.test(String(v || "").trim());
+  if (isCoord(main.lat) && isCoord(main.lng)) {
     r.push([`19.2183%2C%2072.9781`, `${main.lat}%2C%20${main.lng}`]);
     r.push(["19.2183, 72.9781", `${main.lat}, ${main.lng}`]);
     r.push(["19.0760, 72.8777", `${main.lat}, ${main.lng}`]);
@@ -204,8 +167,9 @@ function imageRules(c) {
 function rsvpRules(c) {
   const events = (c.events || []).slice(0, 6).map((e) => e.name).filter(Boolean);
   if (!events.length) return [];
-  const safe = events.map((n) => "`" + String(n).replace(/`/g, "'") + "`").join(",");
-  return [[RSVP_EVENTS, "eventOptions:[" + safe + "]"]];
+  const safe = events.map((n) => "`" + SYNC.jsText(n) + "`").join(",");
+  // third element: replacement is already JS source, don't escape it again
+  return [[RSVP_EVENTS, "eventOptions:[" + safe + "]", true]];
 }
 
 // ---------------------------------------------------------------------------
@@ -228,26 +192,30 @@ export function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainB
     .replace(/\/mirror\/(?:framerusercontent\.com\/images|images\.unsplash\.com)\/(?=(?:data:image|https?:\/\/))/g, "")
     .replace(/(data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+)\?[A-Za-z0-9;&=]*/g, "$1");
 
-  // 1) HTML: base rules → event slots → names/parents/layers
-  let html = applyRules(templateHtml, rules);
-  html = applyEventSlots(html, c.events);
-  html = applyNames(html, c);
-  html = applyLayerNames(html, c);
-  html = applyParents(html, c.groom.parents);
+  // Every text change must land identically in the HTML and the page bundle,
+  // otherwise React's hydration fails and the page renders broken (see
+  // lib/legacy-sync.js).
+  const story = (c.invitation && c.invitation.story && !opts.rootOnly) ? c.invitation.story : "";
+  const brideParents = (c.bride || {}).parents;
+  const groomParents = (c.groom || {}).parents;
+
+  // 1) HTML: base rules → event slots → names/parents/layers → story
+  let html = applyRules(templateHtml, SYNC.escapeRules(rules, "html"));
+  html = SYNC.applyEventSlotsHtml(html, c.events);
+  html = applyNames(html, c, "html");
+  html = applyLayerNames(html, c, "html");
+  html = SYNC.applyParents(html, groomParents, brideParents, "html");
+  html = SYNC.applyStoryHtml(html, story);
   html = fixSubstitutedImages(html);
 
-  // 2) page bundle
-  let pageBundle = applyRules(pageBundleSrc, [...metaRules(c, siteUrl), ...rules, ...rsvpRules(c)]);
-  pageBundle = applyNames(pageBundle, c);
-  pageBundle = applyLayerNames(pageBundle, c);
-  pageBundle = applyParents(pageBundle, c.groom.parents);
+  // 2) page bundle — same values, escaped for JS
+  let pageBundle = applyRules(pageBundleSrc, SYNC.escapeRules([...metaRules(c, siteUrl), ...rules, ...rsvpRules(c)], "js"));
+  pageBundle = SYNC.applyEventSlotsBundle(pageBundle, templateHtml, c.events);
+  pageBundle = applyNames(pageBundle, c, "js");
+  pageBundle = applyLayerNames(pageBundle, c, "js");
+  pageBundle = SYNC.applyParents(pageBundle, groomParents, brideParents, "js");
   pageBundle = fixSubstitutedImages(pageBundle);
-  if (c.invitation && c.invitation.story && !opts.rootOnly) {
-    const anchor = "Our hearts are full";
-    const esc = anchor.replace(/[.*+?${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp("text:`[^`]*?" + esc + "[^`]*`", "g");
-    pageBundle = pageBundle.replace(re, "text:`" + c.invitation.story + "`");
-  }
+  pageBundle = SYNC.applyStoryBundle(pageBundle, story);
   pageBundle = normalizeFramerText(pageBundle);
 
   // 3) sharing script + per-couple event config
@@ -258,7 +226,7 @@ export function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainB
   }))).replace(/</g, "\\u003c");
   const closingJson = JSON.stringify(String((c.invitation || {}).closing || "")).replace(/</g, "\\u003c");
   const inline = `<script>window.__WEDDING_EVENTS__=${eventsJson};window.__WEDDING_CLOSING__=${closingJson};</script>
-<script src="/mirror/framerusercontent.com/js/wedding-events-v10.js?v=10"></script>`;
+<script src="/mirror/framerusercontent.com/js/wedding-events-v11.js?v=11"></script>`;
   html = html.replace("</body>", inline + "\n</body>");
 
   let htmlOut = html;
