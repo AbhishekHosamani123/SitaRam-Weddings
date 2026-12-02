@@ -53,11 +53,11 @@ test("bride and groom parents land in their own slots in HTML and bundle", () =>
   assert.ok(!html.includes("Rajmani Pathak") && !bundles.page.includes("Rajmani Pathak"));
 });
 
-test("the story is server-rendered as the same words the bundle will render", () => {
+test("the Meet the Bride & Groom paragraph always keeps the original template text", () => {
   const { html, bundles } = render();
-  assert.ok(bundles.page.includes("text:`We met through friends, and here we are.`"));
-  assert.ok(!html.includes(">hearts</span>"), "template story words are gone");
-  assert.match(html, />We<\/span><span style="[^"]*">met<\/span><span style="[^"]*">through<\/span>/);
+  assert.ok(!bundles.page.includes("We met through friends, and here we are."), "customer story is not used");
+  assert.ok(!html.includes(">We</span><span"), "customer story is not server-rendered");
+  assert.match(html, />Our<\/span><span style="[^"]*">hearts<\/span>/, "original paragraph words stay");
 });
 
 test("customer text with quotes, backticks and markup cannot break the page", () => {

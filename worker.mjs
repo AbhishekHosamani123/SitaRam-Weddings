@@ -21,11 +21,13 @@ import { Buffer } from "node:buffer";
 import { SITE_SUBDIR_ID, PAGE_BUNDLE, MAIN_BUNDLE, buildLegacyCouplePage, normalizeFramerText } from "./worker/lib/legacy-build.mjs";
 import { sbEnabled, sbSelect, sbInsert, sbUpdate, sbUploadImage, sbPatchRaw } from "./worker/lib/supabase.mjs";
 import { websitePricePaise, previewPaymentsEnabled, rzpCreateOrder, rzpVerifyPayment, rzpAuthOk } from "./worker/lib/razorpay.mjs";
+import { createFormOrder, verifyFormPayment, handleFormWebhook } from "./lib/form-payment.mjs";
 import {
   createOrUpdateDraft, getDraft, deleteDraft, isExpired, paymentWindowOpen,
   createPaymentOrder, markPaymentVerified, getVerifiedPayment,
 } from "./worker/lib/drafts.mjs";
 import { publishPreview } from "./worker/lib/publish.mjs";
+import { externalizeImages, parseImagePath, decodeSlot } from "./worker/lib/draft-images.mjs";
 
 const PREVIEW_PATH = /^\/preview\/([a-f0-9]{64})\/?$/i;
 const BUNDLE_RE = /^\/mirror\/framerusercontent\.com\/sites\/[^/]+\/([a-z0-9-]+)-(page|main)\.mjs$/;
@@ -160,8 +162,10 @@ function addPreviewWatermark(htmlStr) {
   return htmlStr + overlay;
 }
 
-async function renderDraftPage(env, request, draft) {
-  const couple = { ...draft.draft_data, slug: "preview-" + draft.id.replace(/-/g, "") };
+async function renderDraftPage(env, request, draft, token) {
+  let couple = { ...draft.draft_data, slug: "preview-" + draft.id.replace(/-/g, "") };
+  // serve photos as separate (cacheable) image URLs instead of inlining them
+  if (token) couple = externalizeImages(couple, originOf(request) + "/api/draft-image/" + encodeURIComponent(token));
   if (draft.template_id !== "ram-mandir") throw new Error("The selected wedding template is no longer available.");
 
   const L = await legacySources(env, request);
@@ -171,6 +175,12 @@ async function renderDraftPage(env, request, draft) {
     siteUrl: originOf(request),
   });
   if (!result.bundles) throw new Error("Could not render the wedding preview.");
+  // one URL per photo (drop Framer's ?width=/scale-down-to= suffixes) so the
+  // browser downloads and caches each photo once
+  const oneUrl = (s) => String(s).replace(/(\/api\/draft-image\/[A-Za-z0-9%]+\/[A-Za-z0-9]+-[a-z0-9]+\.jpg)\?[^"'`\s)]*/g, "$1");
+  result.html = oneUrl(result.html);
+  result.bundles.page = oneUrl(result.bundles.page);
+  result.bundles.main = oneUrl(result.bundles.main);
 
   const origin = originOf(request);
   const dirUrl = origin + `/mirror/framerusercontent.com/sites/${SITE_SUBDIR_ID}/`;
@@ -311,6 +321,20 @@ function renderPreviewShell({ token, expiresAt, paid = false, publishedUrl = "" 
 // ---------------------------------------------------------------------------
 // API handlers
 // ---------------------------------------------------------------------------
+// Baraat (showcase template) form payments -> Google Sheet "Payment" column (lib/form-payment.mjs)
+async function apiFormPayment(env, request, action) {
+  try {
+    if (action === "webhook") {
+      const raw = await request.text();
+      return json(await handleFormWebhook(env, raw, request.headers.get("x-razorpay-signature")));
+    }
+    const b = await readJson(request, 1e6);
+    return json(action === "order" ? await createFormOrder(env, b) : await verifyFormPayment(env, b));
+  } catch (e) {
+    return json({ error: String((e && e.message) || "Payment error") }, (e && e.status) || 500);
+  }
+}
+
 async function apiRazorpayOrder(env, request) {
   if (!rzpAuthOk(env)) return json({ error: "Payment provider is not configured." }, 503);
   const b = await readJson(request, 1e6);
@@ -414,7 +438,7 @@ async function apiDraftSite(env, request, token) {
     if (!["unpaid", "paid"].includes(draft.status) || !draft.draft_data) {
       return text("Preview unavailable.", 410);
     }
-    const out = await renderDraftPage(env, request, draft);
+    const out = await renderDraftPage(env, request, draft, token);
     return html(out, 200, {
       "X-Robots-Tag": "noindex, nofollow, noarchive",
       "Referrer-Policy": "no-referrer",
@@ -422,6 +446,20 @@ async function apiDraftSite(env, request, token) {
   } catch (error) {
     const status = Number.isInteger(error && error.status) && error.status >= 400 && error.status <= 599 ? error.status : 500;
     return text(status === 503 ? "Preview storage is temporarily unavailable." : "Could not render this wedding preview.", status, { "Cache-Control": "no-store" });
+  }
+}
+
+// photos of a preview draft, referenced by the rendered preview page
+async function apiDraftImage(env, rest) {
+  const ref = parseImagePath(rest);
+  if (!ref) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  try {
+    const draft = await getDraft(env, ref.token);
+    const img = draft && draft.draft_data ? decodeSlot(draft.draft_data, ref.slot) : null;
+    if (!img) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+    return new Response(img.bytes, { status: 200, headers: { "Content-Type": img.mime, "Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex" } });
+  } catch {
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 
@@ -677,9 +715,11 @@ export default {
       const rest = p.slice("/api/".length).split("/").filter(Boolean);
       const route = rest[0] || "";
       try {
+        if (route === "form-payment" && request.method === "POST" && ["order", "verify", "webhook"].includes(rest[1])) return await apiFormPayment(env, request, rest[1]);
         if (route === "razorpay" && rest[1] === "order" && request.method === "POST") return await apiRazorpayOrder(env, request);
         if (route === "razorpay" && rest[1] === "verify" && request.method === "POST") return await apiRazorpayVerify(env, request);
         if (route === "create-preview" && request.method === "POST") return await apiCreatePreview(env, request);
+        if (route === "draft-image" && request.method === "GET") return await apiDraftImage(env, rest);
         if (route === "draft-site" && request.method === "GET") return await apiDraftSite(env, request, url.searchParams.get("token") || "");
         if (route === "publish-preview" && request.method === "POST") return await apiPublishPreview(env, request);
         if (route === "public-website" && request.method === "POST") return await apiPublicWebsite(env, request);

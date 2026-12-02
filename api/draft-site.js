@@ -7,7 +7,8 @@ module.exports = async function handler(req, res) {
     return;
   }
   try {
-    const draft = await DRAFTS.getDraft(String(req.query.token || ""));
+    const token = String(req.query.token || "");
+    const draft = await DRAFTS.getDraft(token);
     if (!draft || DRAFTS.isExpired(draft) && draft.status === "unpaid") {
       res.status(410).end("Preview expired.");
       return;
@@ -20,7 +21,7 @@ module.exports = async function handler(req, res) {
       res.status(410).end("Preview unavailable.");
       return;
     }
-    const html = renderDraftPage(draft, req);
+    const html = renderDraftPage(draft, req, token);
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");

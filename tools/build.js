@@ -258,10 +258,13 @@ function commonRules(c) {
 //   bridePhoto/groomPhoto → kept for data-compat; the Ram Mandir design
 //               has no individual bride/groom frames, so no tokens.
 const IMG_SLOTS = {
-  hero: ["fXdVaVM1Iocp7HSsFNQd7A9zHrw.webp"],
+  // big couple photo card: desktop file + the smaller file phones/tablets use
+  hero: ["fXdVaVM1Iocp7HSsFNQd7A9zHrw.webp", "cuJqbfW35i2RRVw2Q3Vaix9WO8I.webp"],
   bridePhoto: [],
   groomPhoto: [],
-  portrait: ["nGPy0RPGbGwAd8w8op4XKveKWM.webp"],
+  // nGPy0RPG… is the decorative frame behind the "Meet the couple" paragraph,
+  // not a photo: replacing it hides the paragraph, so it has no photo slot.
+  portrait: [],
 };
 
 const GALLERY_TOKENS = [
@@ -281,12 +284,20 @@ function imageRules(c) {
     const rel = /^https?:\/\//.test(url) ? url : url.replace(/^\/mirror\/framerusercontent\.com\/images\//, "");
     for (const f of files) r.push([f, rel]);
   }
-  (c.gallery || []).forEach((g, i) => {
-    const token = GALLERY_TOKENS[i];
-    if (!g || !token) return;
-    const rel = /^https?:\/\//.test(g) ? g : g.replace(/^\/mirror\/framerusercontent\.com\/images\//, "");
-    r.push([token, rel]);
-  });
+  // The photo ring around "Almost time to celebrate" has 5 frames (each shown
+  // twice). Fill them from the gallery first, then any other photo the couple
+  // uploaded, repeating as needed so no stock photo is left in the ring.
+  const ring = [
+    ...(c.gallery || []),
+    imgs.bridePhoto, imgs.groomPhoto, imgs.hero,
+  ].filter((g, i, all) => g && all.indexOf(g) === i);
+  if (ring.length) {
+    GALLERY_TOKENS.forEach((token, i) => {
+      const g = ring[i % ring.length];
+      const rel = /^https?:\/\//.test(g) ? g : g.replace(/^\/mirror\/framerusercontent\.com\/images\//, "");
+      r.push([token, rel]);
+    });
+  }
   return r;
 }
 
@@ -322,7 +333,9 @@ function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainBundleSr
   // Every text change must land identically in the HTML and the page bundle,
   // otherwise React's hydration fails and the page renders broken (see
   // lib/legacy-sync.js).
-  const story = (c.invitation && c.invitation.story && !opts.rootOnly) ? c.invitation.story : "";
+  // The "Meet the Bride & Groom" paragraph stays exactly as in the original
+  // template; customer story text is never substituted into it.
+  const story = "";
   const brideParents = (c.bride || {}).parents;
   const groomParents = (c.groom || {}).parents;
 
@@ -842,32 +855,73 @@ ${cards}
 // ---------------------------------------------------------------------------
 // landing page (homepage) + public builder page
 // ---------------------------------------------------------------------------
+// Landing-only designs that are not (yet) wired into the builder: shown as
+// cards on the homepage with a static live demo under public/templates/<id>/.
+const SHOWCASE_SRC = path.join(TOOLS_DIR, "showcase-templates.json");
+function readShowcaseTemplates(existingIds = new Set()) {
+  if (!fs.existsSync(SHOWCASE_SRC)) return [];
+  let list;
+  try { list = JSON.parse(read(SHOWCASE_SRC)); } catch (e) { return []; }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((t) => t && t.id && !t.disabled && !existingIds.has(t.id))
+    .map((t) => ({
+      id: t.id,
+      name: t.name || t.id,
+      category: t.category || "",
+      tagline: t.tagline || "",
+      accent: t.accent || "#ff5400",
+      colors: Array.isArray(t.colors) ? t.colors : ["#ff5400", "#ffb48f"],
+      order: Number(t.order) || 99,
+      previewUrl: t.previewUrl || `/templates/${t.id}/`,
+      ctaLabel: t.ctaLabel || "Enquire",
+      ctaUrl: t.ctaUrl || "https://wa.me/918431406956",
+      formUrl: t.formUrl || `${t.previewUrl || `/templates/${t.id}/`}#form`,
+      formSub: t.formSub || "",
+      showcase: true,
+    }));
+}
+
+const ARROW_SVG = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 13 13 3M5 3h8v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
 function buildLandingCards(tpls) {
   return tpls.map((t) => {
-    const c1 = t.colors[0] || t.accent;
-    const c2 = t.colors[1] || t.accent;
+    const c1 = htmlEsc(t.colors[0] || t.accent);
+    const c2 = htmlEsc(t.colors[1] || t.accent);
+    const name = htmlEsc(t.name);
+    const cat = htmlEsc(t.category || "Wedding");
+    const preview = htmlEsc(t.previewUrl || `/templates/${encodeURIComponent(t.id)}/`);
+    // "Let's talk" opens the full-screen talk overlay (tools/landing.html), whose
+    // "Fill the form" button goes to this template's form. Without JS the link
+    // still goes straight to the form.
+    const formUrl = htmlEsc(t.showcase ? t.formUrl : `/create?template=${encodeURIComponent(t.id)}`);
+    const formSub = htmlEsc(t.showcase ? (t.formSub || "Names, date, venue & photos — 2 minutes") : "Names, date, events & photos — 2 minutes");
+    const cta = `<a class="btn-talk" href="${formUrl}" data-talk="${formUrl}" data-talk-name="${name}" data-talk-sub="${formSub}">Want Yours?<span class="dot">${ARROW_SVG}</span></a>`;
     return `
-      <article class="tpl-card" data-cat="${t.category || "Wedding"}" style="--ac:${t.accent};--c1:${c1};--c2:${c2}">
-        <div class="tpl-preview">
-          <div class="tpl-phone">
-            <div class="tpl-phone-screen">
-              <div class="tpl-phone-island" aria-hidden="true"></div>
-              <iframe src="/templates/${t.id}/" title="${t.name} preview"></iframe>
-            </div>
+      <article class="tpl-card rv" style="--c1:${c1};--c2:${c2}">
+        <a class="tpl-media" href="${preview}" target="_blank" rel="noopener" aria-label="Open the ${name} live demo">
+          <span class="tpl-tag">Live demo</span>
+          <span class="tpl-price"><s>₹3,999</s>₹999</span>
+          <span class="tpl-bg-word" aria-hidden="true">${htmlEsc(t.name.split(" ")[0])}</span>
+          <span class="tpl-phone">
+            <span class="tpl-screen">
+              <span class="tpl-island" aria-hidden="true"></span>
+              <iframe data-src="${preview}" title="${name} preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+            </span>
+          </span>
+        </a>
+        <div class="tpl-row">
+          <span class="tpl-icon" aria-hidden="true">${htmlEsc(t.name.charAt(0))}</span>
+          <div class="tpl-meta">
+            <h3 class="tpl-name">${name}</h3>
+            <span class="tpl-cat">${cat}</span>
           </div>
-          <a class="open-full" href="/templates/${t.id}/" target="_blank" rel="noopener">Full preview ↗</a>
+          <a class="arrow-btn" href="${preview}" target="_blank" rel="noopener" aria-label="Preview ${name}">${ARROW_SVG}</a>
         </div>
-        <div class="tpl-body">
-          <span class="tpl-cat">${t.category || "Wedding"}</span>
-          <h3 class="tpl-name">${t.name}</h3>
-          <p class="tpl-tag">${t.tagline || ""}</p>
-          <div class="price-row">
-            <s>₹3,999</s><b>₹999</b><span class="offer-chip">first 10 customers</span>
-          </div>
-          <div class="tpl-actions">
-            <a class="btn btn-ghost" href="/templates/${t.id}/" target="_blank" rel="noopener">Preview</a>
-            <a class="btn btn-primary" href="/create?template=${t.id}">Customise</a>
-          </div>
+        <p class="tpl-desc">${htmlEsc(t.tagline || "")}</p>
+        <div class="tpl-actions">
+          <a class="pill" href="${preview}" target="_blank" rel="noopener">Preview</a>
+          ${cta}
         </div>
       </article>`;
   }).join("\n");
@@ -903,8 +957,10 @@ function buildTemplatesJson(tpls) {
   }));
 }
 
-function buildLandingPage(tpls) {
+function buildLandingPage(builderTpls) {
   const src = read(LANDING_SRC);
+  const tpls = [...builderTpls, ...readShowcaseTemplates(new Set(builderTpls.map((t) => t.id)))]
+    .sort((a, b) => (a.order - b.order) || a.id.localeCompare(b.id));
   const cards = buildLandingCards(tpls);
   const names = tpls.map((t) => htmlEsc(t.name)).join(", ");
   const links = tpls.map((t) => `<a href="/templates/${encodeURIComponent(t.id)}/">${htmlEsc(t.name)}</a>`).join("\n");
@@ -937,9 +993,11 @@ function main() {
   const demo = demoRecord && {
     ...demoRecord,
     countdownTarget: weddingDate.toISOString(),
-    events: (demoRecord.events || []).map((event, index) => index === 0
-      ? { ...event, ...demoEventDate(weddingDate, 0) }
-      : event),
+    // each demo event sits `offsetDays` from the (always future) wedding day;
+    // events without an offset keep the old behaviour (1st = wedding day)
+    events: (demoRecord.events || []).map((event, index) => Number.isFinite(event.offsetDays)
+      ? { ...event, ...demoEventDate(weddingDate, event.offsetDays) }
+      : index === 0 ? { ...event, ...demoEventDate(weddingDate, 0) } : event),
   };
 
   // legacy resources — loaded only when something actually needs them

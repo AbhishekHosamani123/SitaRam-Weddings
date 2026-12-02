@@ -1,0 +1,15 @@
+[
+  {
+    "id": "baraat",
+    "name": "Baraat",
+    "category": "Illustrated",
+    "tagline": "A playful illustrated invite: the couple walks in with an elephant and a peacock, with your story, venue map and a scratch-to-reveal date card.",
+    "accent": "#ff5400",
+    "colors": ["#ff5400", "#ffb48f"],
+    "previewUrl": "/templates/baraat/",
+    "ctaLabel": "Let's talk",
+    "ctaUrl": "https://wa.me/918431406956?text=Hi%2C%20I%27d%20like%20the%20Baraat%20wedding%20website%20template",
+    "formUrl": "/templates/baraat/#form",
+    "order": 2
+  }
+]

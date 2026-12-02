@@ -132,10 +132,13 @@ function commonRules(c) {
 //   bridePhoto/groomPhoto → kept for data-compat; the Ram Mandir design
 //               has no individual bride/groom frames, so no tokens.
 const IMG_SLOTS = {
-  hero: ["fXdVaVM1Iocp7HSsFNQd7A9zHrw.webp"],
+  // big couple photo card: desktop file + the smaller file phones/tablets use
+  hero: ["fXdVaVM1Iocp7HSsFNQd7A9zHrw.webp", "cuJqbfW35i2RRVw2Q3Vaix9WO8I.webp"],
   bridePhoto: [],
   groomPhoto: [],
-  portrait: ["nGPy0RPGbGwAd8w8op4XKveKWM.webp"],
+  // nGPy0RPG… is the decorative frame behind the "Meet the couple" paragraph,
+  // not a photo: replacing it hides the paragraph, so it has no photo slot.
+  portrait: [],
 };
 
 const GALLERY_TOKENS = [
@@ -155,12 +158,20 @@ function imageRules(c) {
     const rel = /^https?:\/\//.test(url) ? url : url.replace(/^\/mirror\/framerusercontent\.com\/images\//, "");
     for (const f of files) r.push([f, rel]);
   }
-  (c.gallery || []).forEach((g, i) => {
-    const token = GALLERY_TOKENS[i];
-    if (!g || !token) return;
-    const rel = /^https?:\/\//.test(g) ? g : g.replace(/^\/mirror\/framerusercontent\.com\/images\//, "");
-    r.push([token, rel]);
-  });
+  // The photo ring around "Almost time to celebrate" has 5 frames (each shown
+  // twice). Fill them from the gallery first, then any other photo the couple
+  // uploaded, repeating as needed so no stock photo is left in the ring.
+  const ring = [
+    ...(c.gallery || []),
+    imgs.bridePhoto, imgs.groomPhoto, imgs.hero,
+  ].filter((g, i, all) => g && all.indexOf(g) === i);
+  if (ring.length) {
+    GALLERY_TOKENS.forEach((token, i) => {
+      const g = ring[i % ring.length];
+      const rel = /^https?:\/\//.test(g) ? g : g.replace(/^\/mirror\/framerusercontent\.com\/images\//, "");
+      r.push([token, rel]);
+    });
+  }
   return r;
 }
 
@@ -195,7 +206,9 @@ export function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainB
   // Every text change must land identically in the HTML and the page bundle,
   // otherwise React's hydration fails and the page renders broken (see
   // lib/legacy-sync.js).
-  const story = (c.invitation && c.invitation.story && !opts.rootOnly) ? c.invitation.story : "";
+  // The "Meet the Bride & Groom" paragraph stays exactly as in the original
+  // template; customer story text is never substituted into it.
+  const story = "";
   const brideParents = (c.bride || {}).parents;
   const groomParents = (c.groom || {}).parents;
 

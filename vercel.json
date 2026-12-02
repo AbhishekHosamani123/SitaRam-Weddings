@@ -14,12 +14,20 @@
       "destination": "/api/couple-bundle?path=$1"
     },
     {
+      "source": "/api/form-payment/:action",
+      "destination": "/api/form-payment?action=:action"
+    },
+    {
       "source": "/api/razorpay/order",
       "destination": "/api/razorpay-order"
     },
     {
       "source": "/api/razorpay/verify",
       "destination": "/api/razorpay-verify"
+    },
+    {
+      "source": "/api/draft-image/:token/:file",
+      "destination": "/api/draft-image?token=:token&file=:file"
     },
     {
       "source": "/preview/:token",

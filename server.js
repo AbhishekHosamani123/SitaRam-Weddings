@@ -471,6 +471,25 @@ async function apiUpload(req, res, body, ct) {
 // ---------------------------------------------------------------------------
 // Razorpay payment gateway — public endpoints used by the builder checkout
 // ---------------------------------------------------------------------------
+// Baraat (showcase template) form payments → Google Sheet "Payment" column.
+// Logic lives in lib/form-payment.mjs (shared with Vercel + the Worker).
+let formPaymentMod = null;
+async function apiFormPayment(req, res, action, body) {
+  const send = (status, data) => res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify(data));
+  try {
+    formPaymentMod = formPaymentMod || await import("./lib/form-payment.mjs");
+    if (action === "webhook") {
+      return send(200, await formPaymentMod.handleFormWebhook(process.env, body, req.headers["x-razorpay-signature"]));
+    }
+    let b = {};
+    try { b = JSON.parse(body.toString() || "{}"); } catch { /* empty */ }
+    const out = action === "order" ? await formPaymentMod.createFormOrder(process.env, b) : await formPaymentMod.verifyFormPayment(process.env, b);
+    return send(200, out);
+  } catch (e) {
+    return send((e && e.status) || 500, { error: String((e && e.message) || "Payment error") });
+  }
+}
+
 async function apiRazorpayOrder(req, res, body) {
   let b;
   try { b = JSON.parse(body.toString()); } catch { b = {}; }
@@ -1004,6 +1023,26 @@ async function apiCreatePreview(req, res, body) {
   }
 }
 
+// photos of a preview draft, referenced by the rendered preview page
+async function apiDraftImage(req, res, rest) {
+  const IMAGES = require("./lib/draft-images");
+  const ref = IMAGES.parseImagePath(rest);
+  if (!ref) { res.writeHead(404, { "Cache-Control": "no-store" }).end(); return; }
+  try {
+    const draft = await DRAFTS.getDraft(ref.token);
+    const img = draft && draft.draft_data ? IMAGES.decodeSlot(draft.draft_data, ref.slot) : null;
+    if (!img) { res.writeHead(404, { "Cache-Control": "no-store" }).end(); return; }
+    res.writeHead(200, {
+      "Content-Type": img.mime,
+      "Content-Length": img.bytes.length,
+      "Cache-Control": "private, max-age=86400",
+      "X-Robots-Tag": "noindex",
+    }).end(img.bytes);
+  } catch {
+    res.writeHead(503, { "Cache-Control": "no-store" }).end();
+  }
+}
+
 async function apiDraftSite(req, res, token) {
   try {
     const draft = await DRAFTS.getDraft(token);
@@ -1024,7 +1063,7 @@ async function apiDraftSite(req, res, token) {
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex, nofollow, noarchive",
       "Referrer-Policy": "no-referrer",
-    }).end(renderDraftPage(draft, req));
+    }).end(renderDraftPage(draft, req, token));
   } catch {
     res.writeHead(500, { "Content-Type": "text/html; charset=utf-8" }).end("Could not render this wedding preview.");
   }
@@ -1106,12 +1145,19 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req, 8e6).catch(() => Buffer.alloc(0));
       return apiCreatePreview(req, res, body);
     }
+    if (route === "draft-image" && req.method === "GET") {
+      return apiDraftImage(req, res, rest);
+    }
     if (route === "draft-site" && req.method === "GET") {
       return apiDraftSite(req, res, String(url.searchParams.get("token") || ""));
     }
     if (route === "publish-preview" && req.method === "POST") {
       const body = await readBody(req, 1e6).catch(() => Buffer.alloc(0));
       return apiPublishPreview(req, res, body);
+    }
+    if (route === "form-payment" && req.method === "POST" && ["order", "verify", "webhook"].includes(rest[1])) {
+      const body = await readBody(req, 1e6).catch(() => Buffer.alloc(0));
+      return apiFormPayment(req, res, rest[1], body);
     }
     if (route === "razorpay" && rest[1] === "order" && req.method === "POST") {
       const body = await readBody(req, 1e6).catch(() => Buffer.alloc(0));

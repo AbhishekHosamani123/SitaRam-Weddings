@@ -65,6 +65,13 @@ textarea{resize:vertical}
 .ev-head button{background:none;border:none;color:var(--danger);font-size:13px;font-weight:600}
 .add-ev{width:100%;border:1.5px dashed var(--brand);background:var(--tint);border-radius:14px;padding:11px;color:var(--brand-dark);font-weight:700;font-size:13.5px}
 .add-ev:hover{background:#f9e4d4}
+.mode-legacy .not-legacy{display:none!important}
+body:not(.mode-legacy) .only-legacy{display:none!important}
+.ev-row.ev-off{opacity:.5}
+.ev-row.ev-off .row2:not(:first-of-type),.ev-row.ev-off .row3,.ev-row.ev-off .field-note{display:none}
+.ev-show{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink-soft);cursor:pointer}
+.ev-show{flex-direction:row!important;margin:0!important}
+.ev-show input{width:16px!important;height:16px!important;min-height:0!important;padding:0!important;margin:0!important;border-radius:4px!important;box-shadow:none!important;flex:none;accent-color:var(--brand)}
 /* photos */
 .photos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .photo-slot{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;border:1.5px dashed #eccfba;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .2s}
@@ -571,16 +578,172 @@ a { color: var(--brand-dark); }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 </style>
+<style id="srw-landing-theme">
+/* ============================================================
+   Landing-page theme (Baraat design language): blush/cream canvas,
+   signal orange, Nichrome display type, Neue Montreal body,
+   black & white pills with the orange arrow dot.
+   ============================================================ */
+@font-face{font-family:"Nichrome";src:url("/landing/fonts/nichrome-bold.woff") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Neue Montreal";src:url("/landing/fonts/neuemontreal-regular.otf") format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:"Neue Montreal";src:url("/landing/fonts/neuemontreal-medium.otf") format("opentype");font-weight:500;font-display:swap}
+:root{
+  --bg:#f8eee8; --bg-2:#f8e6da; --paper:#fdf8f5; --ink:#000; --ink-soft:#3b2a24; --muted:#7a645b;
+  --brand:#ff5400; --brand-dark:#e04a00; --gold:#ffb48f; --rose:#ff5400;
+  --grad:linear-gradient(120deg,#ff5400,#ff7a33); --grad-soft:linear-gradient(135deg,rgba(255,84,0,.08),rgba(255,180,143,.18));
+  --tint:#fff1e9; --line:rgba(0,0,0,.1); --danger:#c62828; --ok:#ff5400;
+  --shadow:0 18px 44px rgba(0,0,0,.06);
+  --f-display:"Nichrome","Arial Narrow",Arial,sans-serif; --f-ui:"Neue Montreal",Arial,Helvetica,sans-serif;
+}
+html,body{background:var(--bg)}
+body{font-family:var(--f-ui);color:var(--ink)}
+a{color:var(--ink)}
+:focus-visible{outline:2.5px solid var(--brand);outline-offset:3px}
+
+/* header — same as the landing page */
+.topbar{background:rgba(248,238,232,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:0;box-shadow:none}
+.top-inner{min-height:76px;display:grid;grid-template-columns:1fr auto 1fr;width:min(1360px,calc(100% - 32px))}
+.top-left{display:flex;gap:8px}
+.logo img{height:42px;width:auto;display:block}
+.top-right{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.tpl-pills{margin:0}
+.pill{min-height:38px;padding:0 18px;border:0;border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:500;transition:background .25s,color .25s}
+.pill:hover{background:var(--ink);color:#fff}
+.pill.active{background:var(--ink);color:#fff;border:0}
+
+/* buttons */
+.btn{border-radius:999px!important;font-family:var(--f-ui);font-weight:500;box-shadow:none!important}
+.btn-ghost{background:#fff!important;border:0!important;color:var(--ink)!important}
+.btn-ghost:hover:not(:disabled){background:var(--ink)!important;color:#fff!important}
+.btn-primary{background:var(--ink)!important;color:#fff!important;border:0!important}
+.btn-primary:hover{background:var(--brand)!important}
+.btn:disabled{opacity:.45}
+.talk{display:inline-flex;align-items:center;gap:12px;height:44px;padding:0 6px 0 20px;border-radius:999px;background:var(--ink);color:#fff!important;font-weight:500;font-size:15px;text-decoration:none;white-space:nowrap}
+.talk .dot{width:32px;height:32px;border-radius:50%;background:var(--brand);display:grid;place-items:center;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.talk .dot svg{width:14px;height:14px}
+.talk:hover .dot{transform:rotate(-45deg)}
+
+/* page layout */
+.layout{padding-top:30px}
+.panel{background:var(--paper);border:0;border-radius:28px;box-shadow:none}
+.builder-eyebrow{display:block;font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.02em;margin-bottom:10px}
+.panel h1{font-family:var(--f-display);font-weight:700;text-transform:uppercase;color:var(--brand);font-size:clamp(46px,5.6vw,84px);line-height:.86;letter-spacing:-.01em;max-width:9ch}
+.panel h2{font-family:var(--f-display);font-weight:700;text-transform:uppercase;color:var(--ink);font-size:clamp(28px,2.6vw,38px);line-height:.9;letter-spacing:0}
+.panel .sub{color:var(--ink-soft);font-size:14.5px}
+.builder-title-row{align-items:flex-end}
+
+/* section cards */
+#form>.card{border-top:1px solid var(--line)}
+.card h3{font-family:var(--f-display);font-weight:700;text-transform:uppercase;font-size:28px;line-height:.95;letter-spacing:0;display:flex;align-items:center;gap:12px}
+.card h3 .no{width:34px;height:34px;border:0;border-radius:50%;background:var(--brand);color:#fff;font-family:var(--f-ui);font-size:14px;font-weight:500;display:grid;place-items:center;flex:none}
+
+/* fields */
+.field label,.ev-row label{color:var(--ink);font-weight:500;font-size:13px}
+.field input,.field textarea,.ev-row input,.result .linkbox input{background:#fff;border:1.5px solid rgba(0,0,0,.09);border-radius:14px;color:var(--ink);font-family:var(--f-ui);box-shadow:none}
+.field input:focus,.field textarea:focus,.ev-row input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(255,84,0,.12);outline:none}
+.field input::placeholder,.ev-row input::placeholder,.field textarea::placeholder{color:#b49e94}
+.field small,.card small{color:var(--muted)}
+
+/* event cards */
+.ev-row{background:var(--bg);border:0;border-radius:22px;padding:18px}
+.ev-head b{font-family:var(--f-display);font-weight:700;text-transform:uppercase;font-size:20px;color:var(--ink);letter-spacing:0}
+.ev-head button{color:var(--brand)}
+.ev-show{color:var(--ink)}
+.ev-show input{accent-color:var(--brand)}
+.ev-row.ev-off{opacity:.55;background:transparent;outline:1.5px dashed rgba(0,0,0,.18)}
+.add-ev{background:transparent;border:1.5px dashed var(--ink);color:var(--ink);border-radius:999px}
+.add-ev:hover{background:var(--ink);color:#fff}
+
+/* photos */
+.bulk-bar{background:var(--bg);border:0;border-radius:22px}
+.bulk-btn{background:var(--ink)!important;color:#fff!important;border:0!important;border-radius:999px!important;box-shadow:none!important}
+.bulk-btn:hover{background:var(--brand)!important}
+.photo-count{background:var(--ink);color:#fff;border:0;border-radius:999px}
+.photo-count b{color:var(--brand)}
+.photo-slot{background:#fff;border:1.5px dashed rgba(0,0,0,.18);border-radius:20px}
+.photo-slot:hover{border-color:var(--brand)}
+.photo-slot.has{border-style:solid;border-color:transparent}
+.photo-slot .phint{color:var(--muted)}
+.photo-slot .main-badge{background:var(--brand);color:#fff;border-radius:999px}
+.photo-slot .rm{background:var(--ink);color:#fff}
+
+/* review + submit */
+.review-list{background:var(--bg);border:0;border-radius:22px}
+.golive{background:var(--brand)!important;color:#fff!important;border:0!important;border-radius:999px!important;font-family:var(--f-display);font-weight:700;text-transform:uppercase;font-size:24px!important;letter-spacing:.01em;box-shadow:none!important;transition:background .25s,transform .25s}
+.golive:hover:not(:disabled){background:var(--ink)!important;transform:translateY(-1px)}
+.price-note{color:var(--ink-soft)}
+.banner{border-radius:16px}
+
+/* preview column */
+.preview-panel{background:var(--bg-2)}
+.preview-stage{background:transparent;border:0}
+.preview-placeholder-card{background:#fff;border:0;border-radius:24px;box-shadow:none}
+.preview-placeholder-card h3{font-family:var(--f-display);font-weight:700;text-transform:uppercase;font-size:30px;line-height:.95;color:var(--brand)}
+.preview-placeholder-mark,.result-mark,.mark{background:var(--brand);color:#fff;border-radius:50%}
+.preview-placeholder-url{background:var(--bg);border:0;border-radius:999px;color:var(--ink-soft)}
+.mobile-preview-btn{background:var(--ink)!important;color:#fff!important;border-radius:999px!important;box-shadow:0 10px 26px rgba(0,0,0,.25)!important}
+
+@media (max-width:760px){
+  .top-inner{grid-template-columns:auto 1fr;min-height:64px}
+  .top-left{display:none}
+  .logo img{height:34px}
+  .talk{height:40px;font-size:14px;padding-left:16px}
+  .talk .dot{width:28px;height:28px}
+  .panel{border-radius:22px}
+  .panel h1{font-size:clamp(44px,14vw,64px)}
+  .card h3{font-size:24px}
+}
+/* WhatsApp contact (required): we reach the couple and send the site link there */
+.wa-contact{margin-top:6px}
+.wa-contact label::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2325D366' d='M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z'/%3E%3Cpath fill='%23fff' d='M8.6 7.4c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.6 1 1.5 1.9 2.5 2.5.3.2.5.1.6 0l.8-.9c.2-.2.4-.2.6-.1l1.8.9c.3.1.4.2.4.4 0 .5-.2 1.2-.7 1.6-.5.4-1.4.7-2.3.5-1.4-.3-2.8-1-4.1-2.3-1.2-1.2-2.1-2.7-2.3-4 0-.7.2-1.3.5-1.8z'/%3E%3C/svg%3E")}
+.wa-note{display:block;margin-top:-6px;color:var(--ink-soft,#6b5a52)}
+#f_contact.is-invalid{border-color:#d93025;box-shadow:0 0 0 3px rgba(217,48,37,.15)}
+</style>
 </head>
 
 <body>
+  <!-- Arriving from the landing page's "Let's talk" overlay: start fully orange and
+       let the swoosh draw itself off, so the two pages read as one transition. -->
+  <style>
+    .talk-arrive{position:fixed;inset:0;z-index:9999;pointer-events:none}
+    .talk-arrive svg{width:100%;height:100%;display:block}
+    .talk-arrive path{stroke-dasharray:1;stroke-dashoffset:0;stroke-width:1600px;transition:stroke-dashoffset .95s cubic-bezier(.65,0,.35,1),stroke-width .95s cubic-bezier(.65,0,.35,1)}
+    .talk-arrive.go path{stroke-dashoffset:-1;stroke-width:0}
+    @media (prefers-reduced-motion:reduce){.talk-arrive{display:none}}
+  </style>
+  <script>
+    (function () {
+      var on = false;
+      try { on = sessionStorage.getItem("srw-talk") === "1"; sessionStorage.removeItem("srw-talk"); } catch (e) {}
+      if (!on) return;
+      var d = document.createElement("div");
+      d.className = "talk-arrive";
+      d.setAttribute("aria-hidden", "true");
+      d.innerHTML = '<svg viewBox="0 0 998 901" preserveAspectRatio="xMidYMid slice" fill="none"><path pathLength="1" d="M372.5 886C372.5 886 879.181 886 855 766.5C801.982 504.5 19.5 1042.52 19.5 646.5C19.5 316.5 952.535 583.56 978 318.5C1000 89.5 193.6 431.263 111 221C34.6544 26.6589 565 19 565 19" stroke="#FF5400" stroke-linecap="round"/></svg>';
+      document.body.appendChild(d);
+      document.addEventListener("DOMContentLoaded", function () {
+        requestAnimationFrame(function () {
+          setTimeout(function () { d.classList.add("go"); }, 80);
+          setTimeout(function () { d.remove(); }, 1200);
+        });
+      });
+      setTimeout(function () { d.remove(); }, 4000); // never leave it stuck
+    })();
+  </script>
 
   <!-- ==================== TOP BAR ==================== -->
   <header class="topbar">
     <div class="top-inner">
-      <a class="logo" href="/"><span class="mark">SR</span> SitaRam Weddings</a>
-      <div class="tpl-pills" id="tplPills"></div>
-      <a class="btn btn-ghost btn-sm top-cta" href="/templates/">← Back to templates</a>
+      <nav class="top-left" aria-label="Templates">
+        <a class="pill" href="/#templates">← All templates</a>
+        <div class="tpl-pills" id="tplPills"></div>
+      </nav>
+      <a class="logo" href="/" aria-label="SitaRam Weddings home"><img src="/landing/logo.webp" alt="SitaRam Weddings" width="640" height="187"></a>
+      <div class="top-right">
+        <a class="talk" href="https://wa.me/918431406956" target="_blank" rel="noopener">Need help?
+          <span class="dot" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M3 13 13 3M5 3h8v8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>
+        </a>
+      </div>
     </div>
   </header>
 
@@ -590,7 +753,8 @@ a { color: var(--brand-dark); }
     <!-- LEFT: FORM -->
     <div class="panel">
       <div class="builder-title-row">
-        <h1 id="formTitle">Create your wedding website</h1>
+        <div><span class="builder-eyebrow">Create your site</span>
+        <h1 id="formTitle">Create your wedding website</h1></div>
         <div class="builder-title-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="startOverBtn">Start over</button>
           <button type="button" class="btn btn-ghost btn-sm" id="demoFillBtn">Fill sample data</button>
@@ -617,10 +781,22 @@ a { color: var(--brand-dark); }
             <div class="field"><label for="f_groomParents">Groom's parents</label><input id="f_groomParents" placeholder="Shri. & Smt. …">
             </div>
           </div>
+          <div class="field wa-contact"><label for="f_contact">Your WhatsApp number *</label><input id="f_contact" type="tel"
+              placeholder="98765 43210" autocomplete="tel" inputmode="tel" required></div>
+          <small class="wa-note">We'll contact you on WhatsApp and send your wedding website link there. It is never shown on your website.</small>
+        </div>
+
+        <!-- wedding date -->
+        <div class="card">
+          <h3><span class="no">2</span> Wedding date</h3>
+          <div class="field">
+            <label for="f_countdown">Wedding date &amp; time (the countdown on your site counts down to this)</label>
+            <input type="datetime-local" id="f_countdown">
+          </div>
         </div>
 
         <!-- invitation -->
-        <div class="card">
+        <div class="card not-legacy">
           <h3><span class="no">2</span> Invitation</h3>
           <div class="field"><label for="f_headline">Headline</label><input id="f_headline" value="{bride} weds {groom}"></div>
           <div class="field"><label for="f_intro">Invitation line</label><input id="f_intro"
@@ -636,18 +812,15 @@ a { color: var(--brand-dark); }
 
         <!-- events -->
         <div class="card">
-          <h3><span class="no">3</span> Wedding timeline</h3>
-          <p class="sub" style="margin-bottom:12px">Each event becomes its own card on your website. Up to 6.</p>
+          <h3><span class="no">3</span> Wedding celebrations</h3>
+          <p class="sub not-legacy" style="margin-bottom:12px">Each event becomes its own card on your website. Up to 6.</p>
+          <p class="sub only-legacy" style="margin-bottom:12px">Your website has 6 celebration cards. Fill in the details for each one, rename any card, or untick “Show on website” to hide it.</p>
           <div id="eventsBox"></div>
-          <button type="button" class="add-ev" id="addEvent">+ Add event</button>
-          <div class="field" style="margin-top:16px">
-            <label for="f_countdown">Countdown target (date &amp; time of the main celebration)</label>
-            <input type="datetime-local" id="f_countdown">
-          </div>
+          <button type="button" class="add-ev not-legacy" id="addEvent">+ Add event</button>
         </div>
 
         <!-- venue / whatsapp -->
-        <div class="card">
+        <div class="card not-legacy">
           <h3><span class="no">4</span> Venue, map &amp; WhatsApp</h3>
           <p class="sub" style="margin-bottom:12px">The first event's venue powers the map card. Map pins auto-fill from
             address, or enter coordinates.</p>
@@ -670,26 +843,17 @@ a { color: var(--brand-dark); }
           </div>
         </div>
 
-        <!-- contact -->
-        <div class="card">
-          <h3><span class="no">5</span> Your contact details</h3>
-          <div class="field"><label for="f_contact">Phone number *</label><input id="f_contact" type="tel"
-              placeholder="98765 43210" autocomplete="tel" inputmode="tel" required></div>
-          <small style="display:block;margin-top:-6px">We use your phone number only to contact you about your preview and payment. It is not shown on your wedding website.</small>
-        </div>
-
         <!-- photos -->
         <div class="card">
           <h3><span class="no">6</span> Photos</h3>
           <div
             style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <p class="sub" style="margin:0">Add up to 10 photos — the <b>big slot</b> is your main hero image, the smaller slots are the surrounding portraits &amp; gallery. Images are resized in your browser.</p>
-            <span class="photo-count" id="photoCount">Photos: <b id="photoCountNum">0</b> /
-              10</span>
+            <p class="sub" style="margin:0">Add up to <span class="photo-max">10</span> photos — the <b>big slot</b> is your main photo, the smaller slots fill the photos around it. Images are resized in your browser.</p>
+            <span class="photo-count" id="photoCount">Photos: <b id="photoCountNum">0</b> / <span id="photoMax">10</span></span>
           </div>
           <div class="bulk-bar">
             <label class="bulk-btn" for="bulkInput">📁 Bulk upload photos</label>
-            <p class="sub" style="margin:0">Select up to 10 photos in one go — the <b>1st becomes the main banner</b>, the next 9 fill the surrounding slots.</p>
+            <p class="sub" style="margin:0">Select up to <span class="photo-max">10</span> photos in one go — the <b>1st becomes the main photo</b>, the next <span class="photo-rest">9</span> fill the surrounding slots.</p>
             <input type="file" id="bulkInput" accept="image/*" multiple hidden>
           </div>
           <div class="photos-grid" id="photosGrid"></div>
@@ -792,6 +956,26 @@ a { color: var(--brand-dark); }
           previewExpiresAt: ""
         };
       }
+      var LEGACY_EVENTS = ["Haldi", "Mehendi", "Sangeet", "Baraat", "Shaadi", "Reception"];
+      function blankEvent(name) {
+        return { name: name || "", day: "", time: "", dateLabel: "", city: "", venueName: "", venueAddress: "", lat: "", lng: "", note: "" };
+      }
+      // Ram Mandir always has six celebration cards: make sure the draft has six
+      function ensureLegacyEvents() {
+        if (isPlaceholder(currentId)) return;
+        var evs = (state.events || []).filter(function (e, i) {
+          return i === 0 || e.name || e.day || e.time || e.dateLabel || e.city || e.note || e.venueName;
+        });
+        var used = evs.map(function (e) { return String(e.name || "").toLowerCase(); });
+        if (evs.length === 1 && !evs[0].name && !evs[0].day && !evs[0].time) evs = [];
+        LEGACY_EVENTS.forEach(function (n) {
+          if (evs.length < 6 && used.indexOf(n.toLowerCase()) < 0) evs.push(blankEvent(n));
+        });
+        state.events = evs.slice(0, 6);
+      }
+      function activeEvents() {
+        return (state.events || []).slice(0, 6).filter(function (e) { return !e.hidden && String(e.name || "").trim(); });
+      }
       var state = emptyState();
       var storageWarningShown = false;
 
@@ -859,12 +1043,16 @@ a { color: var(--brand-dark); }
       /* ---------- events ---------- */
       function renderEvents() {
         var box = $("eventsBox");
+        var legacy = !isPlaceholder(currentId);
         box.innerHTML = "";
         state.events.slice(0, 6).forEach(function (ev, i) {
           var row = document.createElement("div");
           row.className = "ev-row";
           row.innerHTML =
-            '<div class="ev-head"><b>Event ' + (i + 1) + '</b><button type="button" data-i="' + i + '" class="rm-ev">Remove</button></div>' +
+            '<div class="ev-head"><b>' + (legacy ? "Celebration " : "Event ") + (i + 1) + (ev.name ? " · " + esc(ev.name) : "") + '</b>' +
+            (legacy
+              ? '<label class="ev-show"><input type="checkbox" class="ev-on"' + (ev.hidden ? "" : " checked") + '> Show on website</label>'
+              : '<button type="button" data-i="' + i + '" class="rm-ev">Remove</button>') + '</div>' +
             '<div class="row2">' +
             '  <div class="field"><label for="ev-' + i + '-name">Event name</label><input id="ev-' + i + '-name" class="ev-name" value="' + esc(ev.name) + '" placeholder="Mehendi / Haldi / Shaadi"></div>' +
             '  <div class="field"><label for="ev-' + i + '-day">Day</label><input id="ev-' + i + '-day" class="ev-day" value="' + esc(ev.day) + '" placeholder="Saturday"></div>' +
@@ -874,7 +1062,11 @@ a { color: var(--brand-dark); }
             '  <div class="field"><label for="ev-' + i + '-time">Time</label><input id="ev-' + i + '-time" class="ev-time" value="' + esc(ev.time) + '" placeholder="7 PM onwards"></div>' +
             '  <div class="field"><label for="ev-' + i + '-city">City line</label><input id="ev-' + i + '-city" class="ev-city" value="' + esc(ev.city) + '" placeholder="Udaipur, Rajasthan"></div>' +
             '</div>' +
-            '<div class="field"><label for="ev-' + i + '-note">Note on card</label><input id="ev-' + i + '-note" class="ev-note" value="' + esc(ev.note) + '" placeholder="Dress code, details…"></div>';
+            '<div class="row2 field-note">' +
+            '  <div class="field"><label for="ev-' + i + '-venue">Venue</label><input id="ev-' + i + '-venue" class="ev-venue" value="' + esc(ev.venueName || "") + '" placeholder="Green Palace Hall"></div>' +
+            '  <div class="field"><label for="ev-' + i + '-note">Note on card</label><input id="ev-' + i + '-note" class="ev-note" value="' + esc(ev.note) + '" placeholder="Dress code, details…"></div>' +
+            '</div>';
+          if (ev.hidden) row.classList.add("ev-off");
           box.appendChild(row);
         });
         box.querySelectorAll(".rm-ev").forEach(function (btn) {
@@ -884,7 +1076,17 @@ a { color: var(--brand-dark); }
             saveDraft(); renderEvents(); schedulePreview();
           };
         });
-        box.querySelectorAll("input").forEach(function (inp) {
+        box.querySelectorAll(".ev-on").forEach(function (cb) {
+          cb.addEventListener("change", function () {
+            var rowEl = cb.closest(".ev-row");
+            var idx = Array.prototype.indexOf.call(rowEl.parentNode.children, rowEl);
+            if (!state.events[idx]) return;
+            state.events[idx].hidden = !cb.checked;
+            rowEl.classList.toggle("ev-off", !cb.checked);
+            saveDraft(); renderReview(); schedulePreview();
+          });
+        });
+        box.querySelectorAll("input:not(.ev-on)").forEach(function (inp) {
           inp.dataset.prev = inp.value;
           inp.addEventListener("focus", function () {
             lastChangedField = "ev:" + inp.className;
@@ -904,6 +1106,7 @@ a { color: var(--brand-dark); }
             else if (cls === "ev-date") ev.dateLabel = inp.value;
             else if (cls === "ev-city") ev.city = inp.value;
             else if (cls === "ev-note") ev.note = inp.value;
+            else if (cls === "ev-venue") ev.venueName = inp.value;
             inp.dataset.prev = inp.value;
             saveDraft();
             renderReview();
@@ -922,11 +1125,29 @@ a { color: var(--brand-dark); }
       };
 
       /* ---------- photos ---------- */
-      var PHOTO_SLOTS = [
+      var ALL_PHOTO_SLOTS = [
         ["hero", "Main photo — big couple card"], ["bridePhoto", "Bride photo (design-dependent)"], ["groomPhoto", "Groom photo (design-dependent)"],
         ["portrait", "Message card photo"], ["gallery1", "Gallery 1"], ["gallery2", "Gallery 2"],
         ["gallery3", "Gallery 3"], ["gallery4", "Gallery 4"], ["gallery5", "Gallery 5"], ["gallery6", "Gallery 6"]
       ];
+      // Ram Mandir: main photo and the 5-photo ring around "Almost time to
+      // celebrate". No bride/groom frames, and the "Meet the couple" card is
+      // a paragraph, not a photo.
+      var LEGACY_PHOTO_SLOTS = [
+        ["hero", "Main photo — big couple photo"],
+        ["gallery1", "Photo ring 1 (around “Almost time to celebrate”)"], ["gallery2", "Photo ring 2"],
+        ["gallery3", "Photo ring 3"], ["gallery4", "Photo ring 4"], ["gallery5", "Photo ring 5"]
+      ];
+      var PHOTO_SLOTS = ALL_PHOTO_SLOTS;
+      function syncPhotoSlots() {
+        var legacy = !isPlaceholder(currentId);
+        PHOTO_SLOTS = legacy ? LEGACY_PHOTO_SLOTS : ALL_PHOTO_SLOTS;
+        BULK_ORDER = PHOTO_SLOTS.slice(1).map(function (s) { return s[0]; });
+        var max = PHOTO_SLOTS.length;
+        var maxEl = $("photoMax"); if (maxEl) maxEl.textContent = max;
+        document.querySelectorAll(".photo-max").forEach(function (el) { el.textContent = max; });
+        document.querySelectorAll(".photo-rest").forEach(function (el) { el.textContent = max - 1; });
+      }
       function updatePhotoCount() {
         var n = 0;
         for (var i = 0; i < PHOTO_SLOTS.length; i++) if (state.images[PHOTO_SLOTS[i][0]]) n++;
@@ -991,12 +1212,14 @@ a { color: var(--brand-dark); }
       /* bulk upload — 1st photo becomes the main banner, the next 9 fill the
          surrounding slots (bride, groom, portrait, gallery 1-6) in order */
       var BULK_ORDER = ["bridePhoto", "groomPhoto", "portrait", "gallery1", "gallery2", "gallery3", "gallery4", "gallery5", "gallery6"];
+      syncPhotoSlots();
       $("bulkInput").addEventListener("change", function () {
         var files = Array.prototype.slice.call(this.files || []);
         this.value = "";
         if (!files.length) return;
         var skipped = 0;
-        if (files.length > 10) { skipped = files.length - 10; files = files.slice(0, 10); }
+        var maxPhotos = PHOTO_SLOTS.length;
+        if (files.length > maxPhotos) { skipped = files.length - maxPhotos; files = files.slice(0, maxPhotos); }
         var plan = [["hero", files[0]]];
         for (var i = 1; i < files.length; i++) plan.push([BULK_ORDER[i - 1], files[i]]);
         var done = 0;
@@ -1006,7 +1229,7 @@ a { color: var(--brand-dark); }
             done++;
             if (done === plan.length) {
               saveDraft(); renderPhotos(); schedulePreview();
-              if (skipped) toast("Added " + plan.length + " photos — only the first 10 were used.", "err");
+              if (skipped) toast("Added " + plan.length + " photos — only the first " + maxPhotos + " were used.", "err");
               else toast(plan.length + " photos added — the 1st is your main banner.", "ok");
             }
           }, 900, 0.8);
@@ -1019,19 +1242,21 @@ a { color: var(--brand-dark); }
         if (!box) return;
         var bride = state.bride.firstName.trim() || "Bride";
         var groom = state.groom.firstName.trim() || "Groom";
-        var named = state.events.filter(function (e) { return e.name.trim(); });
+        var named = activeEvents();
+        var legacy = !isPlaceholder(currentId);
         var photos = 0;
         for (var i = 0; i < PHOTO_SLOTS.length; i++) if (state.images[PHOTO_SLOTS[i][0]]) photos++;
         var rows = [
           ["Couple", bride + " & " + groom],
+          ["Your WhatsApp", String(state.contact || "").replace(/\D/g, "").length >= 10 ? state.contact.trim() : "Required — add it in step 1"],
           ["Template", (tplMeta(currentId) || {}).name || currentId],
           ["Wedding events", named.length ? named.length + " event" + (named.length > 1 ? "s" : "") : "Not added yet"],
-          ["Countdown", state.countdownTarget ? "Set" : "Optional"],
-          ["WhatsApp RSVP", state.whatsapp.intl.trim() ? "Ready" : "Add number"],
+          [legacy ? "Wedding date" : "Countdown", state.countdownTarget ? new Date(state.countdownTarget).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : (legacy ? "Pick a date" : "Optional")],
+          legacy ? null : ["WhatsApp RSVP", state.whatsapp.intl.trim() ? "Ready" : "Add number"],
           ["Photos", photos ? photos + " uploaded" : "Optional"],
           ["Preview link", !state.previewUrl ? "Create after completing details" : previewExpired() ? "Expired · draft saved in this browser" : state.previewExpiresAt ? "Ready until " + new Date(state.previewExpiresAt).toLocaleString() : "Ready · expires in 24 hours"],
         ];
-        box.innerHTML = rows.map(function (r) {
+        box.innerHTML = rows.filter(Boolean).map(function (r) {
           return '<div class="rv-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
         }).join("");
       }
@@ -1069,7 +1294,7 @@ a { color: var(--brand-dark); }
         f_lng: function (v) { state.events[0].lng = v; },
         f_waDisplay: function (v) { state.whatsapp.display = v; },
         f_waIntl: function (v) { state.whatsapp.intl = v; },
-        f_contact: function (v) { state.contact = v; }
+        f_contact: function (v) { state.contact = v; if (v.replace(/\D/g, "").length >= 10) $("f_contact").classList.remove("is-invalid"); }
       };
       function bindFields() {
         Object.keys(FIELD_MAP).forEach(function (id) {
@@ -1317,8 +1542,8 @@ a { color: var(--brand-dark); }
         if (createButton && !createButton.disabled) createButton.textContent = previewButtonLabel();
       }
       function eventsPayload() {
-        return (state.events || []).slice(0, 6).map(function (e) {
-          return { name: e.name, day: e.day, time: e.time, dateLabel: e.dateLabel, city: e.city, note: e.note };
+        return activeEvents().map(function (e) {
+          return { name: e.name, day: e.day, time: e.time, dateLabel: e.dateLabel, city: e.city, note: e.note, venueName: e.venueName || "" };
         });
       }
       function headlineFor() {
@@ -1410,11 +1635,11 @@ a { color: var(--brand-dark); }
       function validate() {
         var errs = [];
         if (!state.bride.firstName.trim() || !state.groom.firstName.trim()) errs.push("Enter both bride and groom first names.");
-        if (!state.whatsapp.intl.trim()) errs.push("Add the international WhatsApp number (with country code) for RSVP.");
+        if (isPlaceholder(currentId) && !state.whatsapp.intl.trim()) errs.push("Add the international WhatsApp number (with country code) for RSVP.");
         var contactDigits = String(state.contact || "").replace(/\D/g, "");
-        if (contactDigits.length < 10) errs.push("Add your 10-digit contact number (we need it to reach you).");
-        var named = state.events.filter(function (e) { return e.name.trim(); });
-        if (!named.length) errs.push("Add at least one wedding event with a name.");
+        if (contactDigits.length < 10) errs.push("Add your WhatsApp number — we contact you and send your website link on WhatsApp.");
+        if (!activeEvents().length) errs.push("Add at least one wedding event with a name.");
+        if (!isPlaceholder(currentId) && !state.countdownTarget) errs.push("Pick your wedding date & time.");
         return errs;
       }
       /* ---------- preview link ---------- */
@@ -1434,15 +1659,20 @@ a { color: var(--brand-dark); }
               hashtag: state.invitation.hashtag.trim(),
               closing: state.invitation.closing.trim()
             },
-            events: state.events.slice(0, 6).filter(function (e) { return e.name.trim(); }).map(function (e) {
+            events: activeEvents().map(function (e) {
               return { name: e.name.trim(), day: e.day.trim(), time: e.time.trim(), dateLabel: e.dateLabel.trim(), city: e.city.trim(), venueName: e.venueName.trim(), venueAddress: e.venueAddress.trim(), lat: e.lat.trim(), lng: e.lng.trim(), note: e.note.trim() };
             }),
             countdownTarget: state.countdownTarget,
             whatsapp: { display: state.whatsapp.display.trim(), intl: state.whatsapp.intl.trim() },
             images: {
-              hero: state.images.hero, bridePhoto: state.images.bridePhoto, groomPhoto: state.images.groomPhoto, portrait: state.images.portrait,
+              // only send photos for slots this design shows (old drafts may hold others)
+              hero: state.images.hero,
+              bridePhoto: isPlaceholder(currentId) ? state.images.bridePhoto : null,
+              groomPhoto: isPlaceholder(currentId) ? state.images.groomPhoto : null,
+              portrait: isPlaceholder(currentId) ? state.images.portrait : null,
               gallery1: state.images.gallery1, gallery2: state.images.gallery2, gallery3: state.images.gallery3,
-              gallery4: state.images.gallery4, gallery5: state.images.gallery5, gallery6: state.images.gallery6
+              gallery4: state.images.gallery4, gallery5: state.images.gallery5,
+              gallery6: isPlaceholder(currentId) ? state.images.gallery6 : null
             }
           }
         };
@@ -1525,7 +1755,16 @@ a { color: var(--brand-dark); }
       $("form").addEventListener("submit", async function (e) {
         e.preventDefault();
         var errs = validate();
-        if (errs.length) { toast(errs.join(" "), "err"); return; }
+        if (errs.length) {
+          toast(errs.join(" "), "err");
+          if (String(state.contact || "").replace(/\D/g, "").length < 10) {
+            var c = $("f_contact");
+            c.classList.add("is-invalid");
+            c.scrollIntoView({ behavior: "smooth", block: "center" });
+            setTimeout(function () { c.focus({ preventScroll: true }); }, 400);
+          }
+          return;
+        }
         await createPreviewLink(readPayload());
       });
 
@@ -1593,6 +1832,14 @@ a { color: var(--brand-dark); }
       var fieldsBound = false;
       var photosBound = false;
       function renderAll() {
+        document.body.classList.toggle("mode-legacy", !isPlaceholder(currentId));
+        var n = 0;
+        document.querySelectorAll("#form > .card").forEach(function (c) {
+          var no = c.querySelector("h3 .no");
+          if (no && getComputedStyle(c).display !== "none") no.textContent = ++n;
+        });
+        ensureLegacyEvents();
+        syncPhotoSlots();
         renderPills();
         if (!fieldsBound) { bindFields(); fieldsBound = true; }
         if (!photosBound) {
