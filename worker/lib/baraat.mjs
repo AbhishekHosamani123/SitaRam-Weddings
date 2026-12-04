@@ -479,3 +479,58 @@ export async function baraatPing(env) {
   const res = await call(env, "/rest/v1/baraat_sites?select=id&limit=1", { method: "HEAD", raw: true });
   return { ok: res.ok, status: res.status, ms: Date.now() - started };
 }
+
+// ---------------------------------------------------------------------------
+// admin dashboard
+// ---------------------------------------------------------------------------
+export async function adminLists(env) {
+  const [leads, drafts, sites] = await Promise.all([
+    rows(env, "baraat_leads", { select: "*", order: "created_at.desc", limit: "1000" }),
+    rows(env, "baraat_drafts", { select: "id,lead_id,details,photos,status,expires_at,payment_id,paid_at,site_slug,created_at", order: "created_at.desc", limit: "1000" }),
+    rows(env, "baraat_sites", { select: "*", order: "created_at.desc", limit: "1000" }),
+  ]);
+  return { leads: leads || [], drafts: drafts || [], sites: sites || [] };
+}
+
+export { getDraftById };
+
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const MEDIA_COLUMN = { hero: "hero_video_url", hero720: "hero_video_720_url", poster: "hero_poster_url" };
+
+function isMp4(u) {
+  return u.length > 12 && String.fromCharCode(...u.slice(4, 8)) === "ftyp";
+}
+
+/** Upload the couple's own hero video (or its 720p copy / poster) and switch the site to it. */
+export async function setSiteMedia(env, slug, kind, bytes) {
+  const column = MEDIA_COLUMN[kind];
+  if (!column) throw new BaraatError("Unknown media type.");
+  const site = await siteBySlug(env, slug);
+  if (!site) throw new BaraatError("No Baraat website with that address.", 404);
+  const u = new Uint8Array(bytes);
+  let type, ext;
+  if (kind === "poster") {
+    type = sniffImage(u);
+    if (!type) throw new BaraatError("The poster must be a JPG, PNG or WebP image.");
+    if (u.length > MAX_PHOTO_BYTES) throw new BaraatError("The poster must be under 5 MB.", 413);
+    ext = type.split("/")[1].replace("jpeg", "jpg");
+  } else {
+    if (!isMp4(u)) throw new BaraatError("The video must be an MP4 file.");
+    if (u.length > MAX_VIDEO_BYTES) throw new BaraatError("The video must be under 50 MB.", 413);
+    type = "video/mp4";
+    ext = "mp4";
+  }
+  const path = `${slug}/media/${kind}-${Date.now()}.${ext}`;
+  await putObject(env, SITE_BUCKET, path, u, type);
+  const url = publicUrl(env, path);
+  await patch(env, "baraat_sites", { id: `eq.${site.id}` }, { [column]: url });
+  return { slug, kind, url };
+}
+
+/** Back to the sample video (files stay in storage). */
+export async function clearSiteMedia(env, slug) {
+  const site = await siteBySlug(env, slug);
+  if (!site) throw new BaraatError("No Baraat website with that address.", 404);
+  await patch(env, "baraat_sites", { id: `eq.${site.id}` }, { hero_video_url: null, hero_video_720_url: null, hero_poster_url: null });
+  return { slug };
+}

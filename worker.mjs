@@ -31,6 +31,8 @@ import { externalizeImages, parseImagePath, decodeSlot, decodeDataUrl } from "./
 import { formPricePaise } from "./lib/form-payment.mjs";
 import { renderBaraatPage, sampleVideoNotice } from "./worker/lib/baraat-render.mjs";
 import * as baraat from "./worker/lib/baraat.mjs";
+import * as admin from "./worker/lib/admin.mjs";
+import { renderAdminPage } from "./worker/lib/admin-page.mjs";
 
 const PREVIEW_PATH = /^\/preview\/([a-f0-9]{64})\/?$/i;
 const BARAAT_PREVIEW_PATH = /^\/preview\/baraat\/([a-f0-9]{64})\/?$/i;
@@ -105,6 +107,7 @@ const RATE_LIMITS = {
   "form-order": 15,
   "form-verify": 30,
   "health-deep": 10,
+  "admin-login": 10,
 };
 const localBuckets = new Map();
 function localLimit(key, limit, windowMs = 60000) {
@@ -1293,6 +1296,94 @@ async function baraatWebhook(env, raw) {
 }
 
 // ---------------------------------------------------------------------------
+// /admin — main admin dashboard (worker/lib/admin.mjs, admin-page.mjs).
+// Password: Cloudflare secret ADMIN_PASSWORD, checked only on the server.
+// ---------------------------------------------------------------------------
+const ADMIN_HEADERS = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" };
+
+async function apiAdmin(env, request, url, rest) {
+  const sub = rest[1] || "";
+  // admin POSTs only from this site's own pages
+  const origin = request.headers.get("Origin");
+  if (request.method === "POST" && origin && origin !== url.origin) return json({ error: "Forbidden." }, 403, ADMIN_HEADERS);
+
+  if (sub === "login" && request.method === "POST") {
+    // 8 tries per 10 minutes per address, on top of the edge-wide limit
+    if (!localLimit("admin-login:" + clientIp(request), 8, 10 * 60 * 1000) || await rateLimited(env, request, "admin-login")) {
+      log("warn", "admin.login_limited", { ip: clientIp(request) });
+      return tooMany();
+    }
+    if (!admin.adminConfigured(env)) return json({ error: "The admin password is not set on the server yet." }, 503, ADMIN_HEADERS);
+    const body = await readJson(request, 2e3).catch(() => ({}));
+    if (!admin.passwordOk(env, body.password)) {
+      log("warn", "admin.login_failed", { ip: clientIp(request) });
+      await new Promise((r) => setTimeout(r, 600));
+      return json({ error: "Wrong password." }, 401, ADMIN_HEADERS);
+    }
+    log("info", "admin.login", { ip: clientIp(request) });
+    return json({ ok: true }, 200, { ...ADMIN_HEADERS, "Set-Cookie": admin.sessionCookie(admin.makeSession(env), admin.SESSION_MS / 1000) });
+  }
+  if (sub === "logout" && request.method === "POST") {
+    return json({ ok: true }, 200, { ...ADMIN_HEADERS, "Set-Cookie": admin.sessionCookie("", 0) });
+  }
+  if (!admin.sessionOk(env, request)) return json({ error: "Please log in." }, 401, ADMIN_HEADERS);
+
+  try {
+    if (sub === "data" && request.method === "GET") return json(await admin.adminData(env), 200, ADMIN_HEADERS);
+
+    // previews of unpaid drafts, opened by id (the customer's link token is never stored)
+    if (sub === "preview" && request.method === "GET") {
+      const [kind, id] = [rest[2], rest[3]];
+      if (kind === "ram-mandir") {
+        const draft = await admin.ramMandirDraft(env, id);
+        if (!draft || !draft.draft_data) return text("This preview has been deleted.", 404, ADMIN_HEADERS);
+        return html(await renderDraftPage(env, request, draft, null), 200, ADMIN_HEADERS);
+      }
+      if (kind === "baraat") {
+        const draft = await baraat.getDraftById(env, id);
+        if (!draft) return text("This preview has been deleted.", 404, ADMIN_HEADERS);
+        const p = draft.photos || {};
+        const photo = (s) => `${url.origin}/api/admin/baraat-photo/${draft.id}/${s}?v=${encodeURIComponent(p[s])}`;
+        const pick = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}-${i + 1}`).filter((s) => p[s]).map(photo);
+        const photos = { groom: pick("groom", 2), bride: pick("bride", 2), frames: pick("frames", 10) };
+        if (!photos.groom.length || !photos.bride.length) return text("This draft has no groom/bride photos yet (the form was not finished).", 404, ADMIN_HEADERS);
+        const out = renderBaraatPage(await baraatTemplateHtml(env, url.origin), baraat.renderConfig(draft.details, photos, { media: null, pageUrl: `${url.origin}${BARAAT_HOME}`, homeHref: "#" }));
+        return html(out.replace(/<head[^>]*>/i, (h) => h + '<meta name="robots" content="noindex,nofollow,noarchive">'), 200, ADMIN_HEADERS);
+      }
+    }
+    if (sub === "baraat-photo" && request.method === "GET") {
+      const [id, slot] = [rest[2], rest[3]];
+      if (!/^[0-9a-f-]{36}$/i.test(id || "") || !baraat.PHOTO_SLOTS.includes(slot)) return text("Not found", 404, ADMIN_HEADERS);
+      const res = await baraat.getObject(env, "baraat-drafts", `${id}/${slot}`);
+      if (!res) return new Response(null, { status: 404, headers: ADMIN_HEADERS });
+      return new Response(res.body, { status: 200, headers: { "Content-Type": res.headers.get("Content-Type") || "image/jpeg", "Cache-Control": "private, max-age=3600" } });
+    }
+
+    // the couple's own hero video (made in Flow) for a paid Baraat site
+    if (sub === "baraat-media" && request.method === "POST") {
+      if (rest[2] === "clear") {
+        const body = await readJson(request, 2e3);
+        const out = await baraat.clearSiteMedia(env, String(body.slug || ""));
+        baraatSiteCache.delete(out.slug);
+        log("info", "admin.video_cleared", { slug: out.slug });
+        return json({ ok: true, ...out }, 200, ADMIN_HEADERS);
+      }
+      const len = Number(request.headers.get("Content-Length") || 0);
+      if (len > baraat.MAX_VIDEO_BYTES) return json({ error: "The video must be under 50 MB." }, 413, ADMIN_HEADERS);
+      const out = await baraat.setSiteMedia(env, url.searchParams.get("slug") || "", url.searchParams.get("kind") || "", await request.arrayBuffer());
+      baraatSiteCache.delete(out.slug);
+      log("info", "admin.video_uploaded", { slug: out.slug, kind: out.kind });
+      return json({ ok: true, ...out }, 200, ADMIN_HEADERS);
+    }
+    return json({ error: "no such api route" }, 404, ADMIN_HEADERS);
+  } catch (e) {
+    const status = Number.isInteger(e && e.status) && e.status >= 400 && e.status <= 599 ? e.status : 500;
+    log("error", "admin.error", { sub, message: String(e && e.message || e), status });
+    return json({ error: status === 500 ? "Something went wrong: " + String(e && e.message || e) : String(e.message) }, status, ADMIN_HEADERS);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // GET /api/health — liveness for uptime monitors / deploy checks.
 // GET /api/health?deep=1 also checks that Supabase answers (rate limited).
 // Reports only whether things are configured, never their values.
@@ -1351,7 +1442,8 @@ async function handleApi(request, env, url, p) {
       return tooMany();
     }
     const len = Number(request.headers.get("Content-Length") || 0);
-    if (len > 9e6) return json({ error: "Request is too large." }, 413);
+    // admin video uploads go up to 50 MB; everything else is small
+    if (len > (route === "admin" ? 52e6 : 9e6)) return json({ error: "Request is too large." }, 413);
   }
   try {
     if (route === "form-payment" && request.method === "POST" && ["order", "verify", "webhook"].includes(rest[1])) return await apiFormPayment(env, request, rest[1]);
@@ -1364,6 +1456,7 @@ async function handleApi(request, env, url, p) {
     if (route === "publish-preview" && request.method === "POST") return await apiPublishPreview(env, request);
     if (route === "public-website" && request.method === "POST") return await apiPublicWebsite(env, request);
     if (route === "baraat") return await apiBaraat(env, request, url, rest[1] || "", rest);
+    if (route === "admin") return await apiAdmin(env, request, url, rest);
     return json({ error: "no such api route" }, 404);
   } catch (e) {
     log("error", "api.unhandled", { route, message: String(e && e.message || e) });
@@ -1408,6 +1501,8 @@ async function route(request, env, ctx) {
 
     // API — always handled by the worker (no external origin anymore)
     if (p === "/api" || p.startsWith("/api/")) return handleApi(request, env, url, p);
+
+    if (p === "/admin" || p === "/admin/") return html(renderAdminPage(), 200, ADMIN_HEADERS);
 
     const baraatPreview = BARAAT_PREVIEW_PATH.exec(p);
     if (baraatPreview) return baraatPreviewShell(env, request, baraatPreview[1].toLowerCase());

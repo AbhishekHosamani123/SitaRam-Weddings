@@ -86,7 +86,9 @@ function fakeBackend() {
     if (method === "HEAD") return new Response(null, { status: 200 });
     if (method === "GET") {
       const lim = Number(url.searchParams.get("limit") || 1e9);
-      return ok(filterRows(table, params).slice(0, lim).map((r) => structuredClone(r)));
+      const sel = url.searchParams.get("select") || "*";
+      const pick = (r) => sel === "*" ? structuredClone(r) : Object.fromEntries(sel.split(",").map((k) => [k, structuredClone(r[k])]));
+      return ok(filterRows(table, params).slice(0, lim).map(pick));
     }
     if (method === "POST") {
       const row = { id: uuid(), created_at: new Date().toISOString(), ...JSON.parse(init.body) };
@@ -293,5 +295,69 @@ test("slug skips names already used by a static page", async () => {
     const signature = createHmac("sha256", "secret").update(`${order.order_id}|pay_2`).digest("hex");
     const out = await (await call(e, "/api/baraat/verify", { body: { token, order_id: order.order_id, payment_id: "pay_2", signature } })).json();
     assert.equal(out.slug, "ayush-mouli-2");
+  });
+});
+
+// ---------------- admin dashboard ----------------
+const PW = "test-admin-pass";
+async function login(e, password = PW) {
+  return worker.fetch(new Request("https://sita.example/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "10.8.0." + (++ip % 250) }, body: JSON.stringify({ password }) }), e);
+}
+const adminGet = (e, path, cookie) => worker.fetch(new Request("https://sita.example" + path, { headers: cookie ? { Cookie: cookie } : {} }), e);
+
+test("admin page never contains the password and data needs a login", async () => {
+  const be = fakeBackend();
+  const e = env({ ADMIN_PASSWORD: PW });
+  await withFetch(be.fetchImpl, async () => {
+    const page = await (await adminGet(e, "/admin")).text();
+    assert.match(page, /<title>Admin/);
+    assert.ok(!page.includes(PW));
+    assert.equal((await adminGet(e, "/api/admin/data")).status, 401);
+    const bad = await login(e, "wrong");
+    assert.equal(bad.status, 401);
+    assert.equal(bad.headers.get("set-cookie"), null);
+    const forged = await adminGet(e, "/api/admin/data", "srw_admin=99999999999999." + "a".repeat(64));
+    assert.equal(forged.status, 401);
+  });
+});
+
+test("admin sees paid and unpaid couples and can replace a Baraat hero video", async () => {
+  const be = fakeBackend();
+  const e = env({ ADMIN_PASSWORD: PW });
+  await withFetch(be.fetchImpl, async () => {
+    const { token } = await makePreview(e);
+    const order = await (await call(e, "/api/baraat/order", { body: { token } })).json();
+    const signature = createHmac("sha256", "secret").update(`${order.order_id}|pay_9`).digest("hex");
+    await call(e, "/api/baraat/verify", { body: { token, order_id: order.order_id, payment_id: "pay_9", signature } });
+    await call(e, "/api/baraat/init", { body: { details: { ...DETAILS, groom: "Ravi", bride: "Sona", whatsapp: "9123456789" } } });
+
+    const res = await login(e);
+    assert.equal(res.status, 200);
+    const cookie = res.headers.get("set-cookie");
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Strict/);
+    const pair = cookie.split(";")[0];
+
+    const data = await (await adminGet(e, "/api/admin/data", pair)).json();
+    assert.equal(data.baraat.leads.length, 2);
+    assert.equal(data.baraat.sites[0].slug, "ayush-mouli");
+    assert.ok(!JSON.stringify(data).includes("token_hash"));
+
+    // preview of the unpaid draft, by id
+    const unpaid = data.baraat.drafts.find((d) => d.status === "draft");
+    const pv = await adminGet(e, `/api/admin/preview/baraat/${unpaid.id}`, pair);
+    assert.equal(pv.status, 404); // no photos yet: form not finished
+
+    const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, ...new Array(500).fill(1)]);
+    const up = await worker.fetch(new Request("https://sita.example/api/admin/baraat-media?slug=ayush-mouli&kind=hero", { method: "POST", headers: { Cookie: pair, "Content-Type": "video/mp4" }, body: mp4 }), e);
+    assert.equal(up.status, 200, await up.clone().text());
+    const live = await (await call(e, "/ayush-mouli/")).text();
+    assert.match(live, /\/baraat-sites\/ayush-mouli\/media\/hero-\d+\.mp4/);
+    assert.doesNotMatch(live, /wedding-hero-sitaram\.mp4/);
+
+    const notVideo = await worker.fetch(new Request("https://sita.example/api/admin/baraat-media?slug=ayush-mouli&kind=hero", { method: "POST", headers: { Cookie: pair }, body: new Uint8Array(100) }), e);
+    assert.equal(notVideo.status, 400);
+    const noAuth = await worker.fetch(new Request("https://sita.example/api/admin/baraat-media?slug=ayush-mouli&kind=hero", { method: "POST", body: mp4 }), e);
+    assert.equal(noAuth.status, 401);
   });
 });
