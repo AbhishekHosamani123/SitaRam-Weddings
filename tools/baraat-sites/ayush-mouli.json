@@ -1,0 +1,19 @@
+{
+  "_source": "Baraat form, sheet row 04/12/2026 11:48:45, paid pay_U7rtk94GKaArei. Photos from the couple's Drive folder 1YxuaTgHX7upVtzMESGCMO7Cd8pw2sebt.",
+  "slug": "ayush-mouli",
+  "groom": "Ayush",
+  "bride": "Mouli",
+  "date": "2028-05-06",
+  "venue": {
+    "name": "Sayaji, Kolhapur",
+    "address": "2104/15, Old PB Road, Kawala Naka, Kolhapur, Maharashtra 416005",
+    "query": "Sayaji Kolhapur, Old PB Road, Kawala Naka, Kolhapur, Maharashtra 416005",
+    "link": "https://maps.apple.com/place?place-id=I6914C1AD9DCBFE29"
+  },
+  "photos": {
+    "groom": ["groom-1.webp", "groom-2.webp"],
+    "bride": ["bride-1.webp", "bride-2.webp"],
+    "frames": ["frames-1.webp", "frames-2.webp", "frames-3.webp", "frames-4.webp", "frames-5.webp",
+               "frames-6.webp", "frames-7.webp", "frames-8.webp", "frames-9.webp", "frames-10.webp"]
+  }
+}
