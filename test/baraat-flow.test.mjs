@@ -184,7 +184,7 @@ test("form -> preview: lead kept, photos private, preview watermarked with the s
     assert.equal(site.status, 200);
     const page = await site.text();
     assert.match(page, /<title>Ayush &amp; Mouli \| 6 May 2028<\/title>/);
-    assert.match(page, /Chai lovers/);
+    assert.match(page, /Hopeless romantics/); // tags are fixed by the template
     assert.match(page, /We met at a chai stall\./);
     assert.match(page, /srw-preview-watermark/);
     assert.match(page, /wedding-hero-sitaram/); // sample video until theirs is made
@@ -359,5 +359,85 @@ test("admin sees paid and unpaid couples and can replace a Baraat hero video", a
     assert.equal(notVideo.status, 400);
     const noAuth = await worker.fetch(new Request("https://sita.example/api/admin/baraat-media?slug=ayush-mouli&kind=hero", { method: "POST", body: mp4 }), e);
     assert.equal(noAuth.status, 401);
+  });
+});
+
+test("a couple who picks the demo's own date (24 Feb 2027) still gets their preview", async () => {
+  const be = fakeBackend();
+  const e = env();
+  await withFetch(be.fetchImpl, async () => {
+    const init = await (await call(e, "/api/baraat/init", { body: { details: { ...DETAILS, date: "2027-02-24", tags: [] } } })).json();
+    for (const slot of ["groom-1", "bride-1"]) await call(e, `/api/baraat/photo?token=${init.token}&slot=${slot}`, { raw: JPEG });
+    await call(e, "/api/baraat/generate", { body: { token: init.token } });
+    const site = await call(e, `/api/baraat/site?token=${init.token}`);
+    assert.equal(site.status, 200);
+    const page = await site.text();
+    assert.match(page, /24 Feb 2027/);
+    assert.match(page, /Hopeless romantics/); // tags stay the template's own
+  });
+});
+
+test("admin edits a preview: details, photo, own video before payment, which moves to the site on payment", async () => {
+  const be = fakeBackend();
+  const e = env({ ADMIN_PASSWORD: PW });
+  await withFetch(be.fetchImpl, async () => {
+    const { token } = await makePreview(e);
+    const pair = (await login(e)).headers.get("set-cookie").split(";")[0];
+    const draftId = be.db.baraat_drafts[0].id;
+    const post = (path, body, raw) => worker.fetch(new Request("https://sita.example/api/admin/" + path, { method: "POST", headers: { Cookie: pair, "Content-Type": raw ? "application/octet-stream" : "application/json" }, body: raw || JSON.stringify(body) }), e);
+
+    let r = await post("baraat/details", { draftId, details: { venueName: "New Hall", groom: "Ayush K" } });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal(be.db.baraat_drafts[0].details.venueName, "New Hall");
+    assert.equal(be.db.baraat_leads[0].groom_name, "Ayush K");
+
+    r = await post(`baraat/photo?draft=${draftId}&slot=frames-2`, null, JPEG);
+    assert.equal(r.status, 200);
+    assert.ok(be.db.baraat_drafts[0].photos["frames-2"]);
+    r = await post("baraat/photo-remove", { draftId, slot: "groom-1" });
+    assert.equal(r.status, 400); // required photo
+
+    const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, ...new Array(500).fill(1)]);
+    r = await post(`baraat-media?draft=${draftId}&kind=hero`, null, mp4);
+    assert.equal(r.status, 200, await r.clone().text());
+    const preview = await (await call(e, `/api/baraat/site?token=${token}`)).text();
+    assert.match(preview, /\/baraat-sites\/drafts\/[^"]+\/hero-\d+\.mp4/);
+    assert.match(preview, /New Hall/);
+    const shell = await (await call(e, `/preview/baraat/${token}`)).text();
+    assert.doesNotMatch(shell, /Ram &amp; Sita in the video/); // their own video: no sample note
+
+    const order = await (await call(e, "/api/baraat/order", { body: { token } })).json();
+    const signature = createHmac("sha256", "secret").update(`${order.order_id}|pay_v`).digest("hex");
+    const out = await (await call(e, "/api/baraat/verify", { body: { token, order_id: order.order_id, payment_id: "pay_v", signature } })).json();
+    const site = be.db.baraat_sites.find((s) => s.slug === out.slug);
+    assert.match(site.hero_video_url, /drafts\/.+\/hero-/);
+    assert.equal(site.details.media, undefined);
+
+    // site edits + switch off
+    r = await post("baraat/details", { slug: out.slug, details: { about: "Edited by admin." } });
+    assert.equal(r.status, 200);
+    assert.match(await (await call(e, `/${out.slug}/`)).text(), /Edited by admin\./);
+    r = await post("baraat/active", { slug: out.slug, active: false });
+    assert.equal(r.status, 200);
+    assert.equal((await call(e, `/${out.slug}/`)).status, 404);
+  });
+});
+
+test("cron also deletes a preview video the admin uploaded for a couple who never paid", async () => {
+  const be = fakeBackend();
+  const e = env({ ADMIN_PASSWORD: PW });
+  await withFetch(be.fetchImpl, async () => {
+    await makePreview(e);
+    const pair = (await login(e)).headers.get("set-cookie").split(";")[0];
+    const draftId = be.db.baraat_drafts[0].id;
+    const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, ...new Array(500).fill(1)]);
+    await worker.fetch(new Request(`https://sita.example/api/admin/baraat-media?draft=${draftId}&kind=hero`, { method: "POST", headers: { Cookie: pair }, body: mp4 }), e);
+    assert.ok([...be.files.keys()].some((k) => k.startsWith("baraat-sites/drafts/")));
+    be.db.baraat_drafts[0].expires_at = new Date(Date.now() - 1000).toISOString();
+    const waits = [];
+    await worker.scheduled({}, e, { waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+    assert.equal(be.files.size, 0);
+    assert.equal(be.db.baraat_leads[0].status, "expired");
   });
 });

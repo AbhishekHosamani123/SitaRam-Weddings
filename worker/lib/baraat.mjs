@@ -258,6 +258,15 @@ export function draftPhotoUrls(draft, origin, token) {
 }
 
 /** Template config for renderBaraatPage from saved details. */
+/** The couple's own hero video on a draft (uploaded by the admin before payment). */
+export function draftMedia(details, photos) {
+  const m = (details && details.media) || {};
+  if (!m.hero) return null;
+  const still = m.poster || (photos && photos.groom && photos.groom[0]);
+  return { hero: m.hero, hero720: m.hero720 || m.hero, poster: still, og: still };
+}
+const mediaPaths = (details) => ((details && details.media && details.media.paths) || []).filter((p) => /^drafts\//.test(p));
+
 export function renderConfig(details, photos, extra = {}) {
   return {
     groom: details.groom,
@@ -265,7 +274,7 @@ export function renderConfig(details, photos, extra = {}) {
     date: details.date,
     venue: { name: details.venueName, address: details.venueAddress, query: [details.venueName, details.venueAddress].filter(Boolean).join(", ") },
     about: details.about,
-    tags: details.tags,
+    // the three hero tags stay the template's own (not editable by couples)
     photos,
     ...extra,
   };
@@ -288,10 +297,12 @@ export async function createOrder(env, token, now = Date.now()) {
     amount, currency: "INR", receipt: ("baraat-" + now).slice(0, 40),
     notes: { product: PRODUCT, draft_id: draft.id, couple: `${draft.details.groom} & ${draft.details.bride}`.slice(0, 200) },
   });
-  await insert(env, "baraat_payment_orders", { order_id: order.id, draft_id: draft.id, amount });
-  await patch(env, "baraat_drafts", { id: `eq.${draft.id}` }, {
-    payment_order_id: order.id, payment_pending_until: new Date(now + PAYMENT_WINDOW_MS).toISOString(),
-  });
+  await Promise.all([
+    insert(env, "baraat_payment_orders", { order_id: order.id, draft_id: draft.id, amount }),
+    patch(env, "baraat_drafts", { id: `eq.${draft.id}` }, {
+      payment_order_id: order.id, payment_pending_until: new Date(now + PAYMENT_WINDOW_MS).toISOString(),
+    }),
+  ]);
   return { order_id: order.id, key_id: env.RZP_KEY_ID, amount: order.amount, currency: order.currency || "INR" };
 }
 
@@ -403,7 +414,12 @@ export async function publishDraft(env, draft, isTaken) {
       photos[slot] = publicUrl(env, path);
     }
     try {
-      await insert(env, "baraat_sites", { slug, draft_id: draft.id, lead_id: draft.lead_id, details: draft.details, photos, payment_id: draft.payment_id });
+      const m = (draft.details && draft.details.media) || {};
+      const { media: _media, ...details } = draft.details || {};
+      await insert(env, "baraat_sites", {
+        slug, draft_id: draft.id, lead_id: draft.lead_id, details, photos, payment_id: draft.payment_id,
+        hero_video_url: m.hero || null, hero_video_720_url: m.hero720 || null, hero_poster_url: m.poster || null,
+      });
     } catch (e) {
       if (e.upstream !== 409) throw e;
       // slug taken between the check and the insert: retry once with a fresh one
@@ -442,7 +458,7 @@ export async function purgeExpired(env, now = Date.now()) {
   if (!baraatEnabled(env)) return { purged: 0, skipped: "not configured" };
   const iso = new Date(now).toISOString();
   const due = await rows(env, "baraat_drafts", {
-    select: "id,lead_id,photos,payment_pending_until",
+    select: "id,lead_id,photos,details,payment_pending_until",
     status: "in.(draft,unpaid)",
     expires_at: `lte.${iso}`,
     or: `(payment_pending_until.is.null,payment_pending_until.lte.${iso})`,
@@ -454,6 +470,7 @@ export async function purgeExpired(env, now = Date.now()) {
   for (const d of due || []) {
     try {
       await deleteObjects(env, DRAFT_BUCKET, PHOTO_SLOTS.map((s) => `${d.id}/${s}`));
+      await deleteObjects(env, SITE_BUCKET, mediaPaths(d.details));
       await remove(env, "baraat_drafts", { id: `eq.${d.id}`, status: "in.(draft,unpaid)" });
       if (d.lead_id) leads.add(d.lead_id);
       purged++;
@@ -469,6 +486,7 @@ export async function purgeExpired(env, now = Date.now()) {
 /** Delete one expired draft right away (someone opened an expired link). */
 export async function purgeDraft(env, draft) {
   await deleteObjects(env, DRAFT_BUCKET, PHOTO_SLOTS.map((s) => `${draft.id}/${s}`));
+  await deleteObjects(env, SITE_BUCKET, mediaPaths(draft.details));
   await remove(env, "baraat_drafts", { id: `eq.${draft.id}`, status: "in.(draft,unpaid)" });
   if (draft.lead_id) await patch(env, "baraat_leads", { id: `eq.${draft.lead_id}`, status: "eq.previewed" }, { status: "expired" });
 }
@@ -501,36 +519,136 @@ function isMp4(u) {
   return u.length > 12 && String.fromCharCode(...u.slice(4, 8)) === "ftyp";
 }
 
-/** Upload the couple's own hero video (or its 720p copy / poster) and switch the site to it. */
-export async function setSiteMedia(env, slug, kind, bytes) {
-  const column = MEDIA_COLUMN[kind];
-  if (!column) throw new BaraatError("Unknown media type.");
-  const site = await siteBySlug(env, slug);
-  if (!site) throw new BaraatError("No Baraat website with that address.", 404);
+function checkMedia(kind, bytes) {
+  if (!MEDIA_COLUMN[kind]) throw new BaraatError("Unknown media type.");
   const u = new Uint8Array(bytes);
-  let type, ext;
   if (kind === "poster") {
-    type = sniffImage(u);
+    const type = sniffImage(u);
     if (!type) throw new BaraatError("The poster must be a JPG, PNG or WebP image.");
     if (u.length > MAX_PHOTO_BYTES) throw new BaraatError("The poster must be under 5 MB.", 413);
-    ext = type.split("/")[1].replace("jpeg", "jpg");
-  } else {
-    if (!isMp4(u)) throw new BaraatError("The video must be an MP4 file.");
-    if (u.length > MAX_VIDEO_BYTES) throw new BaraatError("The video must be under 50 MB.", 413);
-    type = "video/mp4";
-    ext = "mp4";
+    return { u, type, ext: type.split("/")[1].replace("jpeg", "jpg") };
   }
-  const path = `${slug}/media/${kind}-${Date.now()}.${ext}`;
-  await putObject(env, SITE_BUCKET, path, u, type);
-  const url = publicUrl(env, path);
-  await patch(env, "baraat_sites", { id: `eq.${site.id}` }, { [column]: url });
-  return { slug, kind, url };
+  if (!isMp4(u)) throw new BaraatError("The video must be an MP4 file.");
+  if (u.length > MAX_VIDEO_BYTES) throw new BaraatError("The video must be under 50 MB.", 413);
+  return { u, type: "video/mp4", ext: "mp4" };
 }
 
-/** Back to the sample video (files stay in storage). */
-export async function clearSiteMedia(env, slug) {
-  const site = await siteBySlug(env, slug);
-  if (!site) throw new BaraatError("No Baraat website with that address.", 404);
-  await patch(env, "baraat_sites", { id: `eq.${site.id}` }, { hero_video_url: null, hero_video_720_url: null, hero_poster_url: null });
-  return { slug };
+/** Find what the admin is editing: a paid site (by slug) or a draft (by id). */
+async function target(env, { slug, draftId }) {
+  if (slug) {
+    const site = await siteBySlug(env, String(slug));
+    if (!site) throw new BaraatError("No Baraat website with that address.", 404);
+    return { site };
+  }
+  const draft = await getDraftById(env, draftId);
+  if (!draft) throw new BaraatError("This preview has already been deleted.", 404);
+  if (draft.status === "published" && draft.site_slug) return target(env, { slug: draft.site_slug });
+  return { draft };
+}
+
+/** Upload the couple's hero video / 720p copy / poster to a site or an unpaid preview. */
+export async function setMedia(env, ref, kind, bytes) {
+  const { u, type, ext } = checkMedia(kind, bytes);
+  const t = await target(env, ref);
+  if (t.site) {
+    const path = `${t.site.slug}/media/${kind}-${Date.now()}.${ext}`;
+    await putObject(env, SITE_BUCKET, path, u, type);
+    const url = publicUrl(env, path);
+    await patch(env, "baraat_sites", { id: `eq.${t.site.id}` }, { [MEDIA_COLUMN[kind]]: url });
+    return { slug: t.site.slug, kind, url };
+  }
+  const path = `drafts/${t.draft.id}/${kind}-${Date.now()}.${ext}`;
+  await putObject(env, SITE_BUCKET, path, u, type);
+  const url = publicUrl(env, path);
+  const media = { ...((t.draft.details && t.draft.details.media) || {}) };
+  media[kind] = url;
+  media.paths = [...(media.paths || []), path];
+  await patch(env, "baraat_drafts", { id: `eq.${t.draft.id}` }, { details: { ...t.draft.details, media } });
+  return { draftId: t.draft.id, kind, url };
+}
+
+/** Back to the sample Ram & Sita video (site files stay in storage). */
+export async function clearMedia(env, ref) {
+  const t = await target(env, ref);
+  if (t.site) {
+    await patch(env, "baraat_sites", { id: `eq.${t.site.id}` }, { hero_video_url: null, hero_video_720_url: null, hero_poster_url: null });
+    return { slug: t.site.slug };
+  }
+  const paths = mediaPaths(t.draft.details);
+  const { media: _m, ...details } = t.draft.details || {};
+  await patch(env, "baraat_drafts", { id: `eq.${t.draft.id}` }, { details });
+  try { await deleteObjects(env, SITE_BUCKET, paths); } catch { /* purge cleans up */ }
+  return { draftId: t.draft.id };
+}
+
+// old names kept for the dashboard routes
+export const setSiteMedia = (env, slug, kind, bytes) => setMedia(env, { slug }, kind, bytes);
+export const clearSiteMedia = (env, slug) => clearMedia(env, { slug });
+
+/** Admin edit of the couple's details (names, number, date, venue, story). */
+export async function updateDetails(env, ref, input) {
+  const t = await target(env, ref);
+  const old = (t.site ? t.site.details : t.draft.details) || {};
+  const details = normalizeDetails({ ...old, ...input });
+  delete details.tags;
+  const leadId = t.site ? t.site.lead_id : t.draft.lead_id;
+  if (leadId) {
+    try {
+      await patch(env, "baraat_leads", { id: `eq.${leadId}` }, { groom_name: details.groom, bride_name: details.bride, whatsapp: details.whatsapp, wedding_date: details.date });
+    } catch (e) {
+      if (e.upstream === 409) throw new BaraatError("Another couple already uses that WhatsApp number.", 409);
+      throw e;
+    }
+  }
+  if (t.site) {
+    await patch(env, "baraat_sites", { id: `eq.${t.site.id}` }, { details });
+    return { slug: t.site.slug, details };
+  }
+  const media = old.media;
+  await patch(env, "baraat_drafts", { id: `eq.${t.draft.id}` }, { details: media ? { ...details, media } : details });
+  return { draftId: t.draft.id, details };
+}
+
+/** Admin replaces one photo. */
+export async function adminSetPhoto(env, ref, slot, bytes) {
+  if (!PHOTO_SLOTS.includes(slot)) throw new BaraatError("Unknown photo slot.");
+  const u = new Uint8Array(bytes);
+  if (u.length > MAX_PHOTO_BYTES) throw new BaraatError("Each photo must be under 5 MB.", 413);
+  const type = sniffImage(u);
+  if (!type) throw new BaraatError("Photos must be JPG, PNG or WebP.");
+  const t = await target(env, ref);
+  const ver = Date.now();
+  if (t.site) {
+    const path = `${t.site.slug}/${slot}-${ver}.${type.split("/")[1].replace("jpeg", "jpg")}`;
+    await putObject(env, SITE_BUCKET, path, u, type);
+    const photos = { ...(t.site.photos || {}), [slot]: publicUrl(env, path) };
+    await patch(env, "baraat_sites", { id: `eq.${t.site.id}` }, { photos });
+    return { slug: t.site.slug, slot, url: photos[slot] };
+  }
+  await putObject(env, DRAFT_BUCKET, `${t.draft.id}/${slot}`, u, type);
+  await patch(env, "baraat_drafts", { id: `eq.${t.draft.id}` }, { photos: { ...(t.draft.photos || {}), [slot]: ver } });
+  return { draftId: t.draft.id, slot, ver };
+}
+
+/** Admin removes an optional photo (the first groom and bride photos must stay). */
+export async function adminRemovePhoto(env, ref, slot) {
+  if (!PHOTO_SLOTS.includes(slot)) throw new BaraatError("Unknown photo slot.");
+  if (REQUIRED_SLOTS.includes(slot)) throw new BaraatError("The first groom and bride photos can be replaced but not removed.");
+  const t = await target(env, ref);
+  if (t.site) {
+    const { [slot]: _gone, ...photos } = t.site.photos || {};
+    await patch(env, "baraat_sites", { id: `eq.${t.site.id}` }, { photos });
+    return { slug: t.site.slug };
+  }
+  const { [slot]: _gone, ...photos } = t.draft.photos || {};
+  await patch(env, "baraat_drafts", { id: `eq.${t.draft.id}` }, { photos });
+  try { await deleteObjects(env, DRAFT_BUCKET, [`${t.draft.id}/${slot}`]); } catch { /* purge cleans up */ }
+  return { draftId: t.draft.id };
+}
+
+/** Admin switches a paid site off / on (switched-off sites answer 404). */
+export async function setSiteActive(env, slug, active) {
+  const t = await target(env, { slug });
+  await patch(env, "baraat_sites", { id: `eq.${t.site.id}` }, { active: !!active });
+  return { slug: t.site.slug, active: !!active };
 }

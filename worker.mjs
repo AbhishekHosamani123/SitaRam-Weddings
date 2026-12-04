@@ -468,6 +468,17 @@ ${notice && !paid ? `<p class="notice" id="notice">${notice}</p>` : ""}
     el.title="Preview expires "+expiry.toLocaleString();
   }
   renderExpiry();setInterval(renderExpiry,60000);
+  // load Razorpay's checkout in the background so "Unlock" opens it at once
+  var rzpReady=null;
+  function loadRzp(){
+    if(window.Razorpay)return Promise.resolve();
+    if(!rzpReady)rzpReady=new Promise(function(resolve,reject){
+      var script=document.createElement("script");script.src="https://checkout.razorpay.com/v1/checkout.js";script.async=true;
+      script.onload=resolve;script.onerror=function(){rzpReady=null;reject(new Error("Could not load Razorpay checkout."))};document.head.appendChild(script);
+    });
+    return rzpReady;
+  }
+  if(!paid)setTimeout(function(){loadRzp().catch(function(){})},1200);
   if(paid){
     badge.textContent="Payment verified";
     if(publishedUrl){location.replace(publishedUrl);return}
@@ -513,7 +524,7 @@ ${notice && !paid ? `<p class="notice" id="notice">${notice}</p>` : ""}
   function showLive(url){
     var p=celebrate();p.title.textContent="Your website is live!";
     var share="https://wa.me/?text="+encodeURIComponent("Our wedding website is live! 💍 "+url);
-    p.body.innerHTML='<p class="party-text">Congratulations! Share this link with your family and guests:</p>${baraat ? '<p class="party-text">The names Ram &amp; Sita in the video will be replaced with your names within 24 hours.</p>' : ""}<a class="party-link" href="'+esc(url)+'">'+esc(url.replace(/^https?:\\/\\//,""))+'</a><div class="party-actions"><a class="party-open" href="'+esc(url)+'">Open my website →</a><a class="party-wa" href="'+esc(share)+'" target="_blank" rel="noopener">Share on WhatsApp</a><button type="button" class="party-copy">Copy link</button></div>';
+    p.body.innerHTML='<p class="party-text">Congratulations! Share this link with your family and guests:</p>${baraat && notice ? '<p class="party-text">' + notice + '</p>' : ""}<a class="party-link" href="'+esc(url)+'">'+esc(url.replace(/^https?:\\/\\//,""))+'</a><div class="party-actions"><a class="party-open" href="'+esc(url)+'">Open my website →</a><a class="party-wa" href="'+esc(share)+'" target="_blank" rel="noopener">Share on WhatsApp</a><button type="button" class="party-copy">Copy link</button></div>';
     var copy=p.body.querySelector(".party-copy");
     copy.addEventListener("click",function(){
       var done=function(){copy.textContent="Copied ✓"};
@@ -545,15 +556,11 @@ ${notice && !paid ? `<p class="notice" id="notice">${notice}</p>` : ""}
     unlockButtons.forEach(function(button){button.disabled=true});
     showStatus("Opening secure Razorpay checkout…",false);
     try{
-      var orderResponse=await fetch(${JSON.stringify(baraat ? "/api/baraat/order" : "/api/razorpay/order")},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:${safePrice},draft_token:token,token:token})});
+      var orderPromise=fetch(${JSON.stringify(baraat ? "/api/baraat/order" : "/api/razorpay/order")},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:${safePrice},draft_token:token,token:token})});
+      var both=await Promise.all([orderPromise,loadRzp()]);
+      var orderResponse=both[0];
       var order=await orderResponse.json().catch(function(){return {}});
       if(!orderResponse.ok||!order.order_id)throw new Error(order.error||"Could not start payment.");
-      if(!window.Razorpay){
-        await new Promise(function(resolve,reject){
-          var script=document.createElement("script");script.src="https://checkout.razorpay.com/v1/checkout.js";
-          script.onload=resolve;script.onerror=function(){reject(new Error("Could not load Razorpay checkout."))};document.head.appendChild(script);
-        });
-      }
       var checkout=new Razorpay({key:order.key_id,amount:order.amount,currency:order.currency||"INR",name:"SitaRam Weddings",description:${JSON.stringify(baraat ? "Baraat wedding website" : "Wedding website unlock")}+" · ${priceLabel}",order_id:order.order_id,theme:{color:"#c2535f"},handler:async function(result){
         try{
           if(${baraat ? "true" : "false"}){
@@ -1155,6 +1162,8 @@ function renderBaraatSite(tpl, site, origin) {
     media,
     pageUrl: `${origin}/${site.slug}/`,
     homeHref: `/${site.slug}/`,
+    strict: false,
+    onWarning: (m) => log("warn", "baraat.render_warning", { slug: site.slug, message: m }),
   }));
 }
 
@@ -1183,7 +1192,7 @@ async function baraatPreviewShell(env, request, token) {
       paid: draft.status === "paid",
       pricePaise: formPricePaise(env),
       kind: "baraat",
-      notice: sampleVideoNotice(),
+      notice: draft.details && draft.details.media && draft.details.media.hero ? "" : sampleVideoNotice(),
     }), 200, { "X-Robots-Tag": "noindex, nofollow, noarchive", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" });
   } catch (e) {
     log("error", "baraat.preview_failed", { message: String(e && e.message || e) });
@@ -1201,10 +1210,11 @@ async function apiBaraatSite(env, request, token) {
     if (!["draft", "unpaid", "paid"].includes(draft.status)) return text("Preview unavailable.", 410);
     if (draft.status !== "paid" && baraat.isExpired(draft) && !baraat.paymentWindowOpen(draft)) return text("Preview expired.", 410);
     const origin = originOf(request);
+    const draftPhotos = baraat.draftPhotoUrls(draft, origin, token);
     let out = renderBaraatPage(await baraatTemplateHtml(env, origin), baraat.renderConfig(
       draft.details,
-      baraat.draftPhotoUrls(draft, origin, token),
-      { media: null, pageUrl: `${origin}${BARAAT_HOME}`, homeHref: "#" },
+      draftPhotos,
+      { media: baraat.draftMedia(draft.details, draftPhotos), pageUrl: `${origin}${BARAAT_HOME}`, homeHref: "#", strict: false, onWarning: (m) => log("warn", "baraat.render_warning", { message: m }) },
     ));
     out = out.replace(/<head[^>]*>/i, (h) => h + '<meta name="robots" content="noindex,nofollow,noarchive">');
     if (draft.status !== "paid") out = addPreviewWatermark(out, priceLabelOf(formPricePaise(env)));
@@ -1347,7 +1357,7 @@ async function apiAdmin(env, request, url, rest) {
         const pick = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}-${i + 1}`).filter((s) => p[s]).map(photo);
         const photos = { groom: pick("groom", 2), bride: pick("bride", 2), frames: pick("frames", 10) };
         if (!photos.groom.length || !photos.bride.length) return text("This draft has no groom/bride photos yet (the form was not finished).", 404, ADMIN_HEADERS);
-        const out = renderBaraatPage(await baraatTemplateHtml(env, url.origin), baraat.renderConfig(draft.details, photos, { media: null, pageUrl: `${url.origin}${BARAAT_HOME}`, homeHref: "#" }));
+        const out = renderBaraatPage(await baraatTemplateHtml(env, url.origin), baraat.renderConfig(draft.details, photos, { media: baraat.draftMedia(draft.details, photos), pageUrl: `${url.origin}${BARAAT_HOME}`, homeHref: "#", strict: false, onWarning: (m) => log("warn", "baraat.render_warning", { message: m }) }));
         return html(out.replace(/<head[^>]*>/i, (h) => h + '<meta name="robots" content="noindex,nofollow,noarchive">'), 200, ADMIN_HEADERS);
       }
     }
@@ -1363,16 +1373,45 @@ async function apiAdmin(env, request, url, rest) {
     if (sub === "baraat-media" && request.method === "POST") {
       if (rest[2] === "clear") {
         const body = await readJson(request, 2e3);
-        const out = await baraat.clearSiteMedia(env, String(body.slug || ""));
-        baraatSiteCache.delete(out.slug);
-        log("info", "admin.video_cleared", { slug: out.slug });
+        const out = await baraat.clearMedia(env, { slug: body.slug || "", draftId: body.draftId || "" });
+        if (out.slug) baraatSiteCache.delete(out.slug);
+        log("info", "admin.video_cleared", out);
         return json({ ok: true, ...out }, 200, ADMIN_HEADERS);
       }
       const len = Number(request.headers.get("Content-Length") || 0);
       if (len > baraat.MAX_VIDEO_BYTES) return json({ error: "The video must be under 50 MB." }, 413, ADMIN_HEADERS);
-      const out = await baraat.setSiteMedia(env, url.searchParams.get("slug") || "", url.searchParams.get("kind") || "", await request.arrayBuffer());
-      baraatSiteCache.delete(out.slug);
-      log("info", "admin.video_uploaded", { slug: out.slug, kind: out.kind });
+      const ref = { slug: url.searchParams.get("slug") || "", draftId: url.searchParams.get("draft") || "" };
+      const out = await baraat.setMedia(env, ref, url.searchParams.get("kind") || "", await request.arrayBuffer());
+      if (out.slug) baraatSiteCache.delete(out.slug);
+      log("info", "admin.video_uploaded", { slug: out.slug, draft: out.draftId, kind: out.kind });
+      return json({ ok: true, ...out }, 200, ADMIN_HEADERS);
+    }
+    // ---- edits ----
+    if (sub === "baraat" && request.method === "POST") {
+      const action = rest[2] || "";
+      if (action === "photo") {
+        const ref = { slug: url.searchParams.get("slug") || "", draftId: url.searchParams.get("draft") || "" };
+        const out = await baraat.adminSetPhoto(env, ref, url.searchParams.get("slot") || "", await request.arrayBuffer());
+        if (out.slug) baraatSiteCache.delete(out.slug);
+        log("info", "admin.photo_replaced", { slug: out.slug, draft: out.draftId, slot: out.slot });
+        return json({ ok: true, ...out }, 200, ADMIN_HEADERS);
+      }
+      const body = await readJson(request, 2e4);
+      const ref = { slug: body.slug || "", draftId: body.draftId || "" };
+      let out;
+      if (action === "details") out = await baraat.updateDetails(env, ref, body.details || {});
+      else if (action === "photo-remove") out = await baraat.adminRemovePhoto(env, ref, String(body.slot || ""));
+      else if (action === "active") out = await baraat.setSiteActive(env, String(body.slug || ""), body.active);
+      else return json({ error: "no such api route" }, 404, ADMIN_HEADERS);
+      if (out.slug) baraatSiteCache.delete(out.slug);
+      log("info", "admin.baraat_" + action, { slug: out.slug, draft: out.draftId });
+      return json({ ok: true, ...out }, 200, ADMIN_HEADERS);
+    }
+    if (sub === "ram-mandir" && rest[2] === "update" && request.method === "POST") {
+      const body = await readJson(request, 2e4);
+      const out = await admin.ramMandirUpdate(env, String(body.kind || ""), String(body.id || ""), body.fields);
+      if (out.slug) forgetCouple(out.slug);
+      log("info", "admin.ram_mandir_update", { kind: out.kind, slug: out.slug });
       return json({ ok: true, ...out }, 200, ADMIN_HEADERS);
     }
     return json({ error: "no such api route" }, 404, ADMIN_HEADERS);

@@ -10,7 +10,7 @@
  */
 import { Buffer } from "node:buffer";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { sbEnabled, sbSelect } from "./supabase.mjs";
+import { sbEnabled, sbSelect, sbUpdate } from "./supabase.mjs";
 import * as baraat from "./baraat.mjs";
 
 const COOKIE = "srw_admin";
@@ -74,4 +74,32 @@ export async function ramMandirDraft(env, id) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return null;
   const { json } = await sbSelect(env, "preview_drafts", { select: "*", eq: { id }, limit: 1 });
   return json && json[0] ? json[0] : null;
+}
+
+/**
+ * Admin edits on the Ram Mandir project: a lead's names / phone, and a live
+ * site's title / contact / on-off switch. (The page content itself is edited
+ * by the couple in the builder.) Returns the site slug to refresh, if any.
+ */
+export async function ramMandirUpdate(env, kind, id, fields) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) throw Object.assign(new Error("Unknown record."), { status: 400 });
+  const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+  const f = fields && typeof fields === "object" ? fields : {};
+  const now = new Date().toISOString();
+  if (kind === "lead") {
+    const patch = { updated_at: now };
+    if (f.couple_names != null) { patch.couple_names = clip(f.couple_names, 120); if (!patch.couple_names) throw Object.assign(new Error("Enter the couple's names."), { status: 400 }); }
+    if (f.phone != null) { patch.phone = clip(f.phone, 20); if (patch.phone.replace(/\D/g, "").length < 10) throw Object.assign(new Error("Enter a valid phone number."), { status: 400 }); }
+    await sbUpdate(env, "leads", { id }, patch);
+    return { kind, id };
+  }
+  if (kind === "couple") {
+    const patch = { updated_at: now };
+    if (f.title != null) patch.title = clip(f.title, 160);
+    if (f.contact != null) patch.contact = clip(f.contact, 40);
+    if (f.active != null) patch.active = !!f.active;
+    const { json } = await sbUpdate(env, "couples", { id }, patch, { select: "slug" });
+    return { kind, id, slug: json && json[0] && json[0].slug };
+  }
+  throw Object.assign(new Error("Unknown record type."), { status: 400 });
 }

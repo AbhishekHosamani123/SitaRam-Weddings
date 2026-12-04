@@ -2765,11 +2765,6 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
           <div class="form-grid">
             <label class="form-field"><span class="form-label">Your story in a few lines</span><textarea class="form-input form-textarea" name="about" rows="3" maxlength="600" placeholder="How you met, what you love doing together…"></textarea></label>
           </div>
-          <div class="form-grid three form-wa">
-            <label class="form-field"><span class="form-label">Tag 1</span><input class="form-input" type="text" name="tag1" placeholder="Hopeless romantics" maxlength="28"/></label>
-            <label class="form-field"><span class="form-label">Tag 2</span><input class="form-input" type="text" name="tag2" placeholder="Chai over coffee" maxlength="28"/></label>
-            <label class="form-field"><span class="form-label">Tag 3</span><input class="form-input" type="text" name="tag3" placeholder="Allergic to ordinary" maxlength="28"/></label>
-          </div>
         </div>
         <div class="form-actions">
           <button type="submit" class="form-submit">Generate my preview</button>
@@ -3646,7 +3641,7 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
       const previewStep = page.querySelector(".preview-step");
       const previewOpen = page.querySelector(".preview-open");
       const previewEdit = page.querySelector(".preview-edit");
-      const FIELD_NAMES = ["groomName", "brideName", "whatsapp", "weddingDate", "venueName", "venueAddress", "venueLink", "about", "tag1", "tag2", "tag3"];
+      const FIELD_NAMES = ["groomName", "brideName", "whatsapp", "weddingDate", "venueName", "venueAddress", "venueLink", "about"];
 
       const loadDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (_) { return null; } };
       const saveDraft = (d) => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {} };
@@ -3729,7 +3724,7 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
           details: {
             groom: fields.groomName, bride: fields.brideName, whatsapp: fields.whatsapp, date: fields.weddingDate,
             venueName: fields.venueName, venueAddress: fields.venueAddress, venueLink: fields.venueLink,
-            about: fields.about, tags: [fields.tag1, fields.tag2, fields.tag3],
+            about: fields.about,
           },
         });
         const sameDraft = !!(prev && prev.token === init.token);

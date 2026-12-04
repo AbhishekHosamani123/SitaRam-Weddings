@@ -184,8 +184,13 @@ export function renderBaraatPage(templateHtml, cfg) {
   const leftovers = ["24 Feb", "Koregaon", "Bagel", "HeyGluco", "Two26", "Luiza", "Monica Tantu", "template demo"];
   if (Y !== 2027) leftovers.push("2027");
   if (media) leftovers.push("hero-poster-sitaram", "wedding-hero-sitaram");
+  // the couple's own words and date may legitimately contain a demo string
+  // (e.g. they also chose 24 Feb 2027): never flag those
+  const own = [title, desc, venueName, venueAddress, venueQuery, about, ...tags, `${D} ${monShort} ${Y}`, `${monShort} ${Y}`].join(" | ");
   for (const left of leftovers) {
+    if (own.includes(left)) continue;
     if (visible.includes(left)) {
+      if (cfg.strict === false) { if (cfg.onWarning) cfg.onWarning(`demo text "${left}" still present`); continue; }
       const i = visible.indexOf(left);
       throw new Error(`demo text "${left}" still present: …${visible.slice(Math.max(0, i - 80), i + 80).replace(/\s+/g, " ")}…`);
     }
