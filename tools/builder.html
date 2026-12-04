@@ -771,19 +771,19 @@ a{color:var(--ink)}
       <form id="form">
         <!-- couple -->
         <div class="card">
-          <h3><span class="no">1</span> Bride &amp; groom</h3>
+          <h3><span class="no">1</span> Her &amp; his details</h3>
           <div class="row2">
-            <div class="field"><label for="f_brideFirst">Bride first name *</label><input id="f_brideFirst" placeholder="Sita" autocomplete="given-name" required></div>
-            <div class="field"><label for="f_groomFirst">Groom first name *</label><input id="f_groomFirst" placeholder="Ram" autocomplete="given-name" required></div>
+            <div class="field"><label for="f_brideFirst">Her first name (bride) *</label><input id="f_brideFirst" placeholder="Sita" autocomplete="given-name" required></div>
+            <div class="field"><label for="f_groomFirst">His first name (groom) *</label><input id="f_groomFirst" placeholder="Ram" autocomplete="given-name" required></div>
           </div>
           <div class="row2">
-            <div class="field"><label for="f_brideFull">Bride full name</label><input id="f_brideFull" placeholder="Sita Sharma"></div>
-            <div class="field"><label for="f_groomFull">Groom full name</label><input id="f_groomFull" placeholder="Ram Mehta"></div>
+            <div class="field"><label for="f_brideFull">Her full name</label><input id="f_brideFull" placeholder="Sita Sharma"></div>
+            <div class="field"><label for="f_groomFull">His full name</label><input id="f_groomFull" placeholder="Ram Mehta"></div>
           </div>
           <div class="row2">
-            <div class="field"><label for="f_brideParents">Bride's parents</label><input id="f_brideParents" placeholder="Shri. & Smt. …">
+            <div class="field"><label for="f_brideParents">Her parents</label><input id="f_brideParents" placeholder="Shri. & Smt. …">
             </div>
-            <div class="field"><label for="f_groomParents">Groom's parents</label><input id="f_groomParents" placeholder="Shri. & Smt. …">
+            <div class="field"><label for="f_groomParents">His parents</label><input id="f_groomParents" placeholder="Shri. & Smt. …">
             </div>
           </div>
           <div class="field wa-contact"><label for="f_contact">Your WhatsApp number *</label><input id="f_contact" type="tel"
@@ -1132,7 +1132,7 @@ a{color:var(--ink)}
 
       /* ---------- photos ---------- */
       var ALL_PHOTO_SLOTS = [
-        ["hero", "Main photo — big couple card"], ["bridePhoto", "Bride photo (design-dependent)"], ["groomPhoto", "Groom photo (design-dependent)"],
+        ["hero", "Main photo — big couple card"], ["bridePhoto", "Her photo (design-dependent)"], ["groomPhoto", "His photo (design-dependent)"],
         ["portrait", "Message card photo"], ["gallery1", "Gallery 1"], ["gallery2", "Gallery 2"],
         ["gallery3", "Gallery 3"], ["gallery4", "Gallery 4"], ["gallery5", "Gallery 5"], ["gallery6", "Gallery 6"]
       ];
@@ -1711,7 +1711,7 @@ a{color:var(--ink)}
       /* ---------- publish ---------- */
       function validate() {
         var errs = [];
-        if (!state.bride.firstName.trim() || !state.groom.firstName.trim()) errs.push("Enter both bride and groom first names.");
+        if (!state.bride.firstName.trim() || !state.groom.firstName.trim()) errs.push("Enter both her and his first names.");
         if (isPlaceholder(currentId) && !state.whatsapp.intl.trim()) errs.push("Add the international WhatsApp number (with country code) for RSVP.");
         var contactDigits = String(state.contact || "").replace(/\D/g, "");
         if (contactDigits.length < 10) errs.push("Add your WhatsApp number — we contact you and send your website link on WhatsApp.");

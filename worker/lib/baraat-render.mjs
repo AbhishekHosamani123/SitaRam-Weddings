@@ -105,11 +105,8 @@ export function renderBaraatPage(templateHtml, cfg) {
   if (about) sub(/<p class="about-para">We believe the best stories[\s\S]*?<\/p>/, `<p class="about-para">${esc(about)}</p>`, 1);
 
   // ---------- "Just the two of us": the groom and the bride ----------
-  for (const match of ["work/bagel-bar.html", "work/heygluco.html"]) {
-    if (!html.includes(match)) throw new Error("project card not found: " + match);
-  }
-  const cards = { "bagel-bar": { who: "The groom", name: groom, imgs: groomPics }, heygluco: { who: "The bride", name: bride, imgs: bridePics } };
-  sub(/<a href="work\/(bagel-bar|heygluco)\.html" class="project-card w-inline-block">([\s\S]*?)<\/a><\/div>/g, (all, which, inner) => {
+  const cards = { groom: { who: "The groom", name: groom, imgs: groomPics }, bride: { who: "The bride", name: bride, imgs: bridePics } };
+  sub(/<a href="#" class="project-card w-inline-block" data-couple="(groom|bride)" onclick="return false">([\s\S]*?)<\/a><\/div>/g, (all, which, inner) => {
     const c = cards[which];
     const [main, hover] = [c.imgs[0], c.imgs[1] || c.imgs[0]];
     let s = inner;
@@ -124,18 +121,12 @@ export function renderBaraatPage(templateHtml, cfg) {
 
   // ---------- "Our favourite frames" ----------
   let fi = 0;
-  sub(/<img decoding="async" src="https:\/\/cdn\.prod\.website-files\.com\/[^"]*" loading="lazy" sizes="[^"]*" srcset="[^"]*" alt="" class="moodboard-img">/g, () => {
+  sub(/<img decoding="async" src="[^"]*" loading="lazy"(?: sizes="[^"]*" srcset="[^"]*")? alt="" class="moodboard-img">/g, () => {
     const f = frames[fi % frames.length];
     fi++;
     return `<img decoding="async" src="${esc(f)}" loading="lazy" alt="${esc(couple)}" class="moodboard-img">`;
   });
   if (fi < 10) throw new Error("expected 10 frames, replaced " + fi);
-
-  // ---------- section labels left over from the original studio template ----------
-  sub('<div class="section-about-text">Featured Projects</div>', '<div class="section-about-text">The happy couple</div>', 1);
-  sub('<div class="section-about-text">Our Services</div>', '<div class="section-about-text">Our journey</div>', 1);
-  sub(/<div class="section-about-text">TESTIMONIALS<\/div>/, '<div class="section-about-text">With love</div>', 1);
-  sub(/APPARENTLY, THEY LIKE US/g, "A FEW WORDS FROM US");
 
   // ---------- save the date (scratch card) ----------
   sub('aria-label="24 February 2027"', `aria-label="${D} ${monthLong} ${Y}"`, 1);
@@ -158,13 +149,17 @@ export function renderBaraatPage(templateHtml, cfg) {
   sub(/<div class="testimonial-card"><div class="testimonial-heading">[\s\S]*?<\/p><\/div>/g, (all) => {
     const n = notes[ni++];
     if (!n) throw new Error("more testimonial cards than notes");
-    return all
+    const out = all
       .replace(/<div class="testimonial-heading">[\s\S]*?<\/div>/, `<div class="testimonial-heading">${esc(n.h)}</div>`)
-      .replace(/<img decoding="async" src="[^"]*"[^>]*class="image"\/>/, `<img decoding="async" src="${esc(n.img)}" loading="lazy" alt="${esc(n.name)}" class="image" style="object-fit:cover"/>`)
+      .replace(/<img decoding="async" src="[^"]*"[^>]*class="image"[^>]*\/>/, `<img decoding="async" src="${esc(n.img)}" loading="lazy" alt="${esc(n.name)}" class="image" style="object-fit:cover"/>`)
       .replace(/<div class="testimonial-pfp-name">[^<]*<\/div>/, `<div class="testimonial-pfp-name">${esc(n.name)}</div>`)
       .replace(/<div class="testimonial-pfp-designation">[^<]*<\/div>/, `<div class="testimonial-pfp-designation">${esc(n.role)}</div>`)
       .replace(/<p class="testimonial-card-para">[\s\S]*?<\/p>/, `<p class="testimonial-card-para">${esc(n.p)}</p>`);
+    if (!out.includes(`src="${esc(n.img)}"`)) throw new Error("testimonial photo not personalised");
+    return out;
   });
+  // the template's sample photos must never reach a couple's page
+  if (html.includes("/assets/sample/")) throw new Error("template sample photo still present");
   if (ni !== 4) throw new Error("expected 4 testimonial cards, got " + ni);
 
   // ---------- venue ----------

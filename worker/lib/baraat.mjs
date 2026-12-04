@@ -243,7 +243,7 @@ export async function generatePreview(env, token, slots, now = Date.now()) {
   const keep = Array.isArray(slots) ? slots.filter((s) => PHOTO_SLOTS.includes(s)) : null;
   if (keep) photos = Object.fromEntries(Object.entries(photos).filter(([s]) => keep.includes(s)));
   const missing = REQUIRED_SLOTS.filter((s) => !photos[s]);
-  if (missing.length) throw new BaraatError("Please add at least one photo of the groom and one of the bride.", 400, { missing });
+  if (missing.length) throw new BaraatError("Please add at least one of his photos and one of her photos.", 400, { missing });
   const expiresAt = new Date(now + BARAAT_TTL_MS).toISOString();
   await patch(env, "baraat_drafts", { id: `eq.${draft.id}` }, { status: "unpaid", expires_at: expiresAt, photos });
   return { token, expires_at: expiresAt };

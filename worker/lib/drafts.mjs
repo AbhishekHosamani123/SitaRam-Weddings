@@ -41,7 +41,7 @@ export function normalizeDraft(template, input) {
   const brideFirst = strip(bride.firstName, 40);
   const groomFirst = strip(groom.firstName, 40);
 
-  if (!brideFirst || !groomFirst) throw invalidInput("Enter both bride and groom first names.");
+  if (!brideFirst || !groomFirst) throw invalidInput("Enter both her and his first names.");
   if (contact.length < 10) throw invalidInput("Enter a valid contact phone number.");
 
   const invitation = couple.invitation && typeof couple.invitation === "object" ? couple.invitation : {};
