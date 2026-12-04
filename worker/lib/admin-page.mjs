@@ -14,7 +14,8 @@ export function renderAdminPage() {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8eee8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>Admin — SitaRam Weddings</title>
@@ -23,137 +24,209 @@ export function renderAdminPage() {
 @font-face{font-family:"Nichrome";src:url("/landing/fonts/nichrome-bold.woff") format("woff");font-weight:700;font-display:swap}
 @font-face{font-family:"Neue Montreal";src:url("/landing/fonts/neuemontreal-regular.otf") format("opentype");font-weight:400;font-display:swap}
 @font-face{font-family:"Neue Montreal";src:url("/landing/fonts/neuemontreal-medium.otf") format("opentype");font-weight:500;font-display:swap}
-:root{--bg:#f8eee8;--bg2:#f8e6da;--paper:#fffdfb;--ink:#000;--soft:#3b2a24;--muted:#7a645b;--brand:#ff5400;--ok:#137a43;--warn:#b26a00;--bad:#b3261e;--line:rgba(0,0,0,.1);
-  --fd:"Nichrome","Arial Narrow",Arial,sans-serif;--fu:"Neue Montreal",Arial,Helvetica,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--fu)}
+:root{color-scheme:light;--bg:#f8eee8;--blush:#f8e6da;--paper:#fdf8f5;--white:#fff;--ink:#000;--soft:#3b2a24;--muted:#7a645b;--brand:#ff5400;--peach:#ffb48f;
+  --ok:#137a43;--okbg:#e2f3e8;--warn:#a85a00;--warnbg:#fff0dc;--bad:#b3261e;--badbg:#fde7e4;--line:rgba(0,0,0,.08);
+  --fd:"Nichrome","Arial Narrow",Arial,sans-serif;--fu:"Neue Montreal",Arial,Helvetica,sans-serif;--g:clamp(16px,3vw,40px)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--fu);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2.5px solid var(--brand);outline-offset:2px}
-button,input,select,textarea{font:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
 .hide{display:none!important}
-.login{min-height:100vh;display:grid;place-items:center;padding:20px}
-.card{background:var(--paper);border-radius:24px;padding:28px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
-.login .card{width:100%;max-width:380px}
-.login img{height:40px;width:auto;display:block;margin-bottom:18px}
-h1,h2{font-family:var(--fd);text-transform:uppercase;font-weight:700;line-height:.95;margin:0}
-h1{font-size:40px}h2{font-size:28px}h3{margin:0 0 8px;font-size:16px}
-.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
-.field input,.field textarea{height:42px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:15px}
-.field textarea{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
-.login .field{margin-top:18px;font-size:15px;color:var(--ink)}.login .field input{height:46px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--ink);color:#fff;cursor:pointer;text-decoration:none;font-weight:500;white-space:nowrap}
+.display{font-family:var(--fd);font-weight:700;text-transform:uppercase;line-height:.9;letter-spacing:.005em;margin:0}
+.sub{color:var(--muted);font-size:13px}
+.hint{color:var(--muted);font-size:13px;margin:0}
+/* pills / buttons — same as the landing page */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 18px;border:0;border-radius:999px;background:var(--ink);color:#fff;cursor:pointer;text-decoration:none;font-weight:500;font-size:14px;white-space:nowrap;transition:background .2s,color .2s,box-shadow .2s}
 .btn:hover{background:var(--brand)}.btn:disabled{opacity:.5;cursor:wait}
-.btn.light{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}.btn.light:hover{background:var(--ink);color:#fff}
-.btn.danger{background:#fff;color:var(--bad);box-shadow:inset 0 0 0 1.5px rgba(179,38,30,.35)}.btn.danger:hover{background:var(--bad);color:#fff}
-.btn.small{min-height:32px;padding:0 12px;font-size:13px}
-.err{color:var(--bad);min-height:1.4em;margin:10px 0 0;font-size:14px}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px clamp(14px,3vw,32px);background:rgba(248,238,232,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.top img{height:34px;width:auto}.top .grow{flex:1}.top .tag{font-family:var(--fd);text-transform:uppercase;font-size:22px}
-.tabs{display:inline-flex;gap:4px;background:#fff;border-radius:999px;padding:4px;box-shadow:inset 0 0 0 1.5px var(--line)}
-.tabs button{border:0;background:transparent;border-radius:999px;padding:7px 18px;cursor:pointer;font-weight:500}
+.btn.go{padding:0 5px 0 18px}.btn.go .dot{width:30px;height:30px;border-radius:50%;background:var(--brand);display:grid;place-items:center;transition:transform .3s}
+.btn.go .dot svg{width:12px;height:12px}.btn.go:hover{background:var(--ink)}.btn.go:hover .dot{transform:rotate(-45deg)}
+.btn.light{background:var(--white);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}.btn.light:hover{background:var(--ink);color:#fff;box-shadow:none}
+.btn.danger{background:var(--white);color:var(--bad);box-shadow:inset 0 0 0 1.5px rgba(179,38,30,.25)}.btn.danger:hover{background:var(--bad);color:#fff}
+.btn.small{min-height:34px;padding:0 14px;font-size:13px}.btn.go.small{padding:0 4px 0 14px}.btn.go.small .dot{width:26px;height:26px}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:var(--white);display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line);transition:background .2s,color .2s}
+.icon-btn:hover{background:var(--ink);color:#fff}.icon-btn svg{width:17px;height:17px}.icon-btn:disabled{opacity:.5}
+/* login */
+.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:var(--g)}
+.login-card{width:100%;max-width:400px;background:var(--paper);border-radius:28px;padding:32px 28px}
+.login-card img{height:38px;width:auto;display:block}
+.login-card .display{font-size:64px;color:var(--brand);margin:26px 0 4px}
+.login-card .field{margin-top:22px}.login-card .btn{width:100%;margin-top:6px;justify-content:space-between}
+.err{color:var(--bad);min-height:1.4em;margin:10px 0 4px;font-size:14px}
+/* form fields */
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.field input,.field textarea{width:100%;height:46px;padding:0 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--white);color:var(--ink);font-size:15px;transition:border-color .2s}
+.field input:focus,.field textarea:focus{border-color:var(--ink);outline:none}
+.field textarea{height:auto;min-height:96px;padding:12px 14px;resize:vertical;line-height:1.4}
+/* header */
+.top{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:12px var(--g);background:rgba(248,238,232,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.top .brand{display:flex;align-items:center;gap:10px;min-width:0}
+.top .brand img{height:32px;width:auto}
+.top .brand span{font-size:12px;color:var(--muted);border-left:1.5px solid var(--line);padding-left:10px}
+.top .tools{display:flex;gap:8px;justify-content:flex-end}
+.tabs{display:inline-flex;gap:2px;background:var(--white);border-radius:999px;padding:4px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.tabs button{border:0;background:transparent;border-radius:999px;padding:8px 18px;cursor:pointer;font-weight:500;font-size:14px;display:inline-flex;gap:6px;align-items:center;transition:background .2s,color .2s}
 .tabs button.on{background:var(--ink);color:#fff}
-.tabs .count{opacity:.6;font-weight:400;margin-left:4px}
-main{padding:20px clamp(14px,3vw,32px) 60px;max-width:1400px;margin:0 auto}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.stat{background:var(--paper);border-radius:18px;padding:16px 18px}
-.stat b{display:block;font-family:var(--fd);font-size:40px;line-height:1}.stat span{color:var(--muted);font-size:13px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 10px}
-.seg{display:inline-flex;background:#fff;border-radius:999px;padding:3px;box-shadow:inset 0 0 0 1.5px var(--line)}
-.seg button{border:0;background:transparent;border-radius:999px;padding:6px 14px;cursor:pointer}
-.seg button.on{background:var(--ink);color:#fff}
-.search{flex:1;min-width:200px;height:40px;padding:0 14px;border:1.5px solid var(--line);border-radius:999px;background:#fff}
-.notes{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#fff3e0;color:var(--warn);font-size:14px}.notes:empty{display:none}
-.hint{color:var(--muted);font-size:13px;margin:4px 0 0}
-table{width:100%;border-collapse:separate;border-spacing:0 8px}
-th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:0 12px}
-td{background:var(--paper);padding:12px;vertical-align:top}
-td:first-child{border-radius:14px 0 0 14px}td:last-child{border-radius:0 14px 14px 0}
-.names{font-weight:500}.sub{color:var(--muted);font-size:13px}
-.tpl{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:var(--bg2)}
-.tpl.baraat{background:#ffe2cf;color:#a33a00}
-.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:500}
-.badge:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
-.paid{background:#e3f5ea;color:var(--ok)}.unpaid{background:#fff3e0;color:var(--warn)}.expired{background:#f1ecea;color:var(--muted)}.demo{background:#eef0ff;color:#3946a8}.off{background:#fde8e6;color:var(--bad)}
-.actions{display:flex;flex-wrap:wrap;gap:6px}
-.wa{color:var(--ok);text-decoration:none;font-weight:500}
-.empty{text-align:center;color:var(--muted);padding:40px}
-/* edit panel */
-dialog{border:0;padding:0;border-radius:24px;width:min(980px,calc(100% - 24px));max-height:calc(100vh - 32px);background:var(--paper);box-shadow:0 24px 80px rgba(0,0,0,.3)}
-dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
-.ed-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:18px 22px;background:var(--paper);border-bottom:1px solid var(--line)}
-.ed-head .grow{flex:1}
-.ed-body{padding:20px 22px 26px;display:grid;gap:22px}
-.sec{background:#fff;border-radius:18px;padding:18px}
+.tabs .count{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--blush);color:var(--ink);font-size:11px;display:inline-grid;place-items:center}
+.tabs button.on .count{background:var(--brand);color:#fff}
+main{padding:12px var(--g) 80px;max-width:1240px;margin:0 auto}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:18px 0 20px}
+.page-head .display{font-size:clamp(48px,7vw,84px);color:var(--brand)}
+.page-head .hint{max-width:440px}
+.notes{margin:16px 0 0;padding:12px 16px;border-radius:16px;background:var(--warnbg);color:var(--warn);font-size:14px}.notes:empty{display:none}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:22px}
+.stat{background:var(--paper);border-radius:22px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.stat b{font-family:var(--fd);font-weight:700;font-size:44px;line-height:.9}
+.stat.accent b{color:var(--brand)}
+.stat span{color:var(--muted);font-size:13px;line-height:1.3}
+/* toolbar */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.search{position:relative;flex:1 1 260px}
+.search svg{position:absolute;left:15px;top:50%;width:16px;height:16px;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.search input{width:100%;height:44px;padding:0 16px 0 40px;border:0;border-radius:999px;background:var(--white);box-shadow:inset 0 0 0 1.5px var(--line);font-size:15px}
+.search input:focus{outline:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%}
+.filters::-webkit-scrollbar{display:none}
+.chips{display:flex;gap:6px;flex:none}
+.chip{flex:none;border:0;border-radius:999px;padding:0 14px;height:36px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;font-size:13px;font-weight:500;transition:background .2s,color .2s}
+.chip.on{background:var(--ink);color:#fff;box-shadow:none}
+.chip-sep{flex:none;width:1.5px;background:var(--line);margin:6px 2px}
+/* list */
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:grid;grid-template-columns:44px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr) auto;gap:14px;align-items:center;background:var(--paper);border-radius:22px;padding:14px 16px;transition:background .2s}
+.item:hover{background:var(--white)}
+.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--fd);font-weight:700;font-size:18px;background:var(--blush);color:var(--ink)}
+.avatar.baraat{background:var(--brand);color:#fff}
+.who{min-width:0}.who .names{font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:500;color:var(--ink)}.wa svg{width:15px;height:15px;color:#1faa53;flex:none}
+.phone a{color:var(--ink);text-decoration:none;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.phone a svg{width:15px;height:15px;color:#1faa53}.phone a:hover{color:var(--brand)}
+.state{display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:0}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:500;max-width:100%}
+.badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.paid{background:var(--okbg);color:var(--ok)}.unpaid{background:var(--warnbg);color:var(--warn)}.expired{background:#efe8e4;color:var(--muted)}.demo{background:#eceefe;color:#3946a8}.off{background:var(--badbg);color:var(--bad)}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.empty{text-align:center;color:var(--muted);padding:48px 16px;background:var(--paper);border-radius:22px}
+/* edit sheet */
+dialog{border:0;padding:0;border-radius:28px;width:min(880px,calc(100% - 32px));max-height:calc(100dvh - 40px);background:var(--bg);color:var(--ink);box-shadow:0 30px 90px rgba(0,0,0,.28)}
+dialog::backdrop{background:rgba(20,10,5,.45);backdrop-filter:blur(4px)}
+dialog[open]{animation:pop .25s cubic-bezier(.2,.9,.3,1)}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+.ed-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:18px 22px;background:rgba(248,238,232,.94);backdrop-filter:blur(12px)}
+.ed-head .grow{flex:1;min-width:0}
+.ed-head .display{font-size:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.ed-links{display:flex;gap:6px}
+.ed-body{padding:4px 22px 26px;display:grid;gap:12px}
+.sec{background:var(--paper);border-radius:22px;padding:20px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+.sec-h h3{font-family:var(--fd);font-weight:700;text-transform:uppercase;font-size:24px;line-height:1;margin:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid2 .wide{grid-column:1/-1}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 .msg{font-size:13px;min-height:1.2em}.msg.bad{color:var(--bad)}.msg.good{color:var(--ok)}
-.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
-.slot{background:var(--bg);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:6px}
-.slot .img{aspect-ratio:1;border-radius:10px;background:var(--bg2) center/cover no-repeat;display:grid;place-items:center;color:var(--muted);font-size:12px}
-.slot .lbl{font-size:12px;color:var(--muted);text-align:center}
-.slot .acts{display:flex;gap:4px}.slot .acts button{flex:1;min-height:28px;padding:0 6px;font-size:12px}
-.video video{width:100%;max-width:420px;border-radius:12px;background:#000;display:block;margin-top:8px}
-.video input[type=file]{max-width:100%;font-size:13px}
-.progress{height:6px;border-radius:9px;background:var(--bg2);overflow:hidden;margin-top:10px}.progress i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
-.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
-@media(max-width:860px){
-  thead{display:none}table,tbody,tr,td{display:block;width:100%}
-  tr.r{background:var(--paper);border-radius:16px;margin-bottom:10px;padding:6px 0}
-  td{background:transparent;padding:6px 14px}td:first-child,td:last-child{border-radius:0}
-  .grid2{grid-template-columns:1fr}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.slot{position:relative;border-radius:16px;overflow:hidden;background:var(--blush);aspect-ratio:1}
+.slot .img{position:absolute;inset:0;background:center/cover no-repeat}
+.slot .lbl{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.88);font-size:11px;font-weight:500}
+.slot .acts{position:absolute;left:6px;right:6px;bottom:6px;display:flex;flex-wrap:nowrap;gap:4px;justify-content:stretch}
+.slot .acts button{flex:1;min-width:0;min-height:30px;padding:0 6px;font-size:12px}
+.slot .acts .btn.danger{flex:0 0 30px;padding:0}
+.slot .img.none{display:grid;place-items:center;color:var(--muted);font-size:26px;font-weight:300}
+.video video{width:100%;max-width:460px;aspect-ratio:16/9;object-fit:cover;border-radius:16px;background:#000;display:block}
+.file{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.file input[type=file]{font-size:13px;max-width:100%}
+.file input[type=file]::file-selector-button{border:0;border-radius:999px;padding:9px 14px;margin-right:10px;background:var(--white);box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;font:500 13px var(--fu)}
+.progress{height:6px;border-radius:9px;background:var(--blush);overflow:hidden;margin-top:12px}.progress i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+.switch{display:inline-flex;align-items:center;gap:12px;cursor:pointer;font-weight:500}
+.switch input{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:99px;background:#d9cfc9;position:relative;cursor:pointer;transition:background .2s;margin:0;flex:none}
+.switch input:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
+.switch input:checked{background:var(--ok)}.switch input:checked:before{transform:translateX(18px)}
+/* tablet */
+@media(max-width:1000px){
+  .item{grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"av who acts" "av phone acts" "av state acts";row-gap:6px}
+  .item .avatar{grid-area:av;align-self:start}.item .who{grid-area:who}.item .phone{grid-area:phone}.item .state{grid-area:state}.item .acts{grid-area:acts;align-self:center}
 }
+/* phone */
+@media(max-width:640px){
+  .top{grid-template-columns:1fr auto;padding:10px 16px}
+  .top .brand span{display:none}.top .brand img{height:28px}
+  .top .tabs{grid-column:1/-1;grid-row:2;width:100%}.tabs button{flex:1;justify-content:center}
+  main{padding:4px 16px 60px}
+  .page-head{margin:12px 0 14px}
+  .stats{grid-template-columns:1fr 1fr;gap:8px}.stat{padding:14px}.stat b{font-size:36px}
+  .toolbar{flex-direction:column;align-items:stretch}.search{flex:none}.filters{margin:0 -16px;padding:0 16px}
+  .item{grid-template-columns:40px minmax(0,1fr);grid-template-areas:"av who" "av phone" "av state" "acts acts";padding:14px;gap:4px 12px}
+  .avatar{width:40px;height:40px;font-size:16px}
+  .item .acts{justify-content:flex-start;margin-top:8px}
+  .item .acts .btn{flex:1}
+  dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
+  dialog[open]{animation:sheet .28s cubic-bezier(.2,.9,.3,1)}
+  @keyframes sheet{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  .ed-head{padding:14px 16px;flex-wrap:wrap}.ed-head .display{font-size:28px}
+  .ed-links{order:3;width:100%}.ed-links .btn{flex:1}
+  .ed-body{padding:0 12px 24px}.sec{padding:16px;border-radius:20px}
+  .grid2{grid-template-columns:1fr}
+  .photos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <section class="login hide" id="login">
-  <form class="card" id="loginForm">
+  <form class="login-card" id="loginForm">
     <img src="/landing/logo.webp" alt="SitaRam Weddings" width="640" height="187">
-    <h1>Admin</h1>
+    <h1 class="display">Admin</h1>
+    <p class="hint">Couples, leads and their websites.</p>
     <label class="field"><span>Password</span><input type="password" id="pw" autocomplete="current-password" required autofocus></label>
     <p class="err" id="loginErr" role="alert"></p>
-    <button class="btn" type="submit" id="loginBtn" style="width:100%">Log in</button>
+    <button class="btn go" type="submit" id="loginBtn">Log in<span class="dot"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6"/></svg></span></button>
   </form>
 </section>
 
 <section class="hide" id="app">
   <header class="top">
-    <img src="/landing/logo.webp" alt="SitaRam Weddings" width="640" height="187"><span class="tag">Admin</span>
+    <div class="brand"><img src="/landing/logo.webp" alt="SitaRam Weddings" width="640" height="187"><span>Admin</span></div>
     <div class="tabs" id="tabs" role="tablist"><button class="on" data-tab="home" role="tab">Home<span class="count" id="cHome"></span></button><button data-tab="leads" role="tab">Leads<span class="count" id="cLeads"></span></button></div>
-    <span class="grow"></span>
-    <button class="btn light small" id="refresh" type="button">Refresh</button>
-    <button class="btn small" id="logout" type="button">Log out</button>
+    <div class="tools">
+      <button class="icon-btn" id="refresh" type="button" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+      <button class="icon-btn" id="logout" type="button" title="Log out" aria-label="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg></button>
+    </div>
   </header>
   <main>
     <p class="notes" id="notes"></p>
     <section id="homeTab">
+      <div class="page-head"><h1 class="display">Couples</h1><p class="hint">Paid websites and previews still inside their 24 hours. Unpaid previews leave this page when their data is erased; the couple stays in Leads.</p></div>
       <div class="stats" id="stats"></div>
-      <div class="bar">
-        <div class="seg" id="fTpl"><button class="on" data-v="all">All templates</button><button data-v="ram-mandir">Ram Mandir</button><button data-v="baraat">Baraat</button></div>
-        <div class="seg" id="fPay"><button class="on" data-v="all">All</button><button data-v="paid">Paid</button><button data-v="unpaid">Preview open</button></div>
-        <input class="search" id="q" type="search" placeholder="Search name or number">
+      <div class="toolbar">
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search name or number" aria-label="Search couples"></label>
+        <div class="filters">
+          <div class="chips" id="fTpl"><button class="chip on" data-v="all">All</button><button class="chip" data-v="ram-mandir">Ram Mandir</button><button class="chip" data-v="baraat">Baraat</button></div>
+          <span class="chip-sep"></span>
+          <div class="chips" id="fPay"><button class="chip on" data-v="all">Any status</button><button class="chip" data-v="paid">Paid</button><button class="chip" data-v="unpaid">Preview open</button></div>
+        </div>
       </div>
-      <p class="hint">Paid websites, and previews still inside their 24 hours. An unpaid preview leaves this page when its data is erased; the couple stays in Leads.</p>
-      <table>
-        <thead><tr><th>Template</th><th>Couple</th><th>WhatsApp / phone</th><th>Created</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
+      <div class="list" id="rows"></div>
     </section>
     <section id="leadsTab" class="hide">
-      <div class="bar">
-        <div class="seg" id="lTpl"><button class="on" data-v="all">All templates</button><button data-v="ram-mandir">Ram Mandir</button><button data-v="baraat">Baraat</button></div>
-        <div class="seg" id="lPay"><button class="on" data-v="all">All</button><button data-v="paid">Paid</button><button data-v="unpaid">Not paid</button></div>
-        <input class="search" id="lq" type="search" placeholder="Search name or number">
-        <button class="btn light small" id="csv" type="button">Download CSV</button>
+      <div class="page-head"><h1 class="display">Leads</h1><button class="btn light small" id="csv" type="button">Download CSV</button></div>
+      <p class="hint" style="margin:-8px 0 18px">Everyone who filled a form. Names and numbers stay here for follow-up, even after an unpaid preview is erased.</p>
+      <div class="toolbar">
+        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="lq" type="search" placeholder="Search name or number" aria-label="Search leads"></label>
+        <div class="filters">
+          <div class="chips" id="lTpl"><button class="chip on" data-v="all">All</button><button class="chip" data-v="ram-mandir">Ram Mandir</button><button class="chip" data-v="baraat">Baraat</button></div>
+          <span class="chip-sep"></span>
+          <div class="chips" id="lPay"><button class="chip on" data-v="all">Any status</button><button class="chip" data-v="paid">Paid</button><button class="chip" data-v="unpaid">Not paid</button></div>
+        </div>
       </div>
-      <p class="hint">Everyone who filled a form. Names and numbers are kept for follow-up even after an unpaid preview is erased.</p>
-      <table>
-        <thead><tr><th>Template</th><th>Couple</th><th>WhatsApp / phone</th><th>Filled the form</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody id="leadRows"></tbody>
-      </table>
+      <div class="list" id="leadRows"></div>
     </section>
   </main>
 </section>
 
 <dialog id="editor" aria-labelledby="edTitle">
-  <div class="ed-head"><div class="grow"><h2 id="edTitle">Edit</h2><div class="sub" id="edSub"></div></div><span id="edLinks" class="actions"></span><button class="btn light small" type="button" id="edClose">Close</button></div>
+  <div class="ed-head"><div class="grow"><h2 class="display" id="edTitle">Edit</h2><div class="ed-meta" id="edSub"></div></div><span id="edLinks" class="ed-links"></span><button class="icon-btn" type="button" id="edClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="ed-body" id="edBody"></div>
 </dialog>
 
@@ -169,7 +242,9 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
   function fmt(d){if(!d)return "";var t=new Date(d);return isNaN(t)?"":t.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}
   function day(d){if(!d)return "";var t=new Date(d+"T00:00:00");return isNaN(t)?d:t.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}
   function digits(p){return String(p||"").replace(/\\D/g,"")}
-  function waLink(p){var d=digits(p);if(!d)return "";if(d.length===10)d="91"+d;return '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+d+'">'+esc(p)+'</a>'}
+  function waLink(p){var d=digits(p);if(!d)return "";if(d.length===10)d="91"+d;return '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+d+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.2-.2-.5-.3Z"/></svg>'+esc(p)+'</a>'}
+  function initials(n){var p=String(n||"").split("&").map(function(x){return x.trim()}).filter(Boolean);if(p.length<2)p=String(n||"").trim().split(" ").filter(Boolean);return esc(((p[0]||"?").charAt(0)+((p[1]||"").charAt(0))).toUpperCase())}
+  function slotName(s){var p=s.split("-");return p[0][0].toUpperCase()+p[0].slice(1)+" "+p[1]}
   function siteUrl(slug){return ORIGIN+"/"+encodeURIComponent(slug)+"/"}
 
   async function api(path,opts){
@@ -268,15 +343,19 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
   }
   function rowHtml(r,leadsView){
     var acts=[];
-    if(r.url)acts.push('<a class="btn small" target="_blank" rel="noopener" href="'+esc(r.url)+'">Open website</a>');
-    if(r.preview)acts.push('<a class="btn light small" target="_blank" rel="noopener" href="'+esc(r.preview)+'">View preview</a>');
+    if(r.url)acts.push('<a class="btn small" target="_blank" rel="noopener" href="'+esc(r.url)+'">Website</a>');
+    if(r.preview)acts.push('<a class="btn light small" target="_blank" rel="noopener" href="'+esc(r.preview)+'">Preview</a>');
     if(!leadsView||r.lead)acts.push('<button class="btn light small" type="button" data-edit="'+esc(r.key)+'">Edit</button>');
-    return '<tr class="r"><td><span class="tpl '+(r.tpl==="baraat"?"baraat":"")+'">'+(r.tpl==="baraat"?"Baraat":"Ram Mandir")+'</span></td>'+
-      '<td><div class="names">'+esc(r.names)+'</div>'+(r.wedding?'<div class="sub">Wedding: '+esc(day(r.wedding))+'</div>':"")+(r.extra?'<div class="sub">'+esc(r.extra)+'</div>':"")+(leadsView&&r.count>1?'<div class="sub">Filled the form '+esc(r.count)+' times</div>':"")+'</td>'+
-      '<td>'+(waLink(r.phone)||'<span class="sub">—</span>')+'</td>'+
-      '<td><span class="sub">'+esc(fmt(r.created))+'</span>'+(r.paidAt?'<div class="sub">Paid '+esc(fmt(r.paidAt))+'</div>':"")+'</td>'+
-      '<td><span class="badge '+r.cls+'">'+esc(r.status)+'</span></td>'+
-      '<td><div class="actions">'+acts.join("")+'</div></td></tr>';
+    var sub=[r.tpl==="baraat"?"Baraat":"Ram Mandir"];
+    if(r.wedding)sub.push("Wedding "+day(r.wedding));
+    if(r.extra)sub.push(r.extra);
+    if(leadsView&&r.count>1)sub.push("filled "+r.count+" times");
+    var when=(leadsView?"Filled ":"Created ")+fmt(r.created)+(r.paidAt?" · paid "+fmt(r.paidAt):"");
+    return '<div class="item"><div class="avatar'+(r.tpl==="baraat"?" baraat":"")+'" aria-hidden="true">'+initials(r.names)+'</div>'+
+      '<div class="who"><div class="names">'+esc(r.names)+'</div><div class="sub">'+esc(sub.join(" · "))+'</div></div>'+
+      '<div class="phone">'+(waLink(r.phone)||'<span class="sub">No number</span>')+'</div>'+
+      '<div class="state"><span class="badge '+r.cls+'">'+esc(r.status)+'</span><span class="sub">'+esc(when)+'</span></div>'+
+      '<div class="acts">'+acts.join("")+'</div></div>';
   }
   function render(){
     var d=state.data;if(!d)return;
@@ -284,12 +363,12 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
     var all=state.rows,paid=all.filter(function(r){return r.paid}).length;
     $("cHome").textContent=all.length;$("cLeads").textContent=state.leads.length;
     var needVideo=all.filter(function(r){return r.site&&!r.site.hero_video_url}).length;
-    $("stats").innerHTML=[[paid,"paid websites"],[all.length-paid,"previews open now"],[needVideo,"Baraat sites waiting for their video"],[state.leads.length,"leads in total"],[state.leads.filter(function(r){return !r.paid}).length,"leads who did not pay"]]
-      .map(function(s){return '<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>'}).join("");
+    $("stats").innerHTML=[[paid,"Paid websites","accent"],[all.length-paid,"Previews open now"],[needVideo,"Baraat sites waiting for their video"],[state.leads.filter(function(r){return !r.paid}).length,"Leads who did not pay"]]
+      .map(function(s){return '<div class="stat '+(s[2]||"")+'"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>'}).join("");
     var rows=filter(all,state.tpl,state.pay,state.q);
-    $("rows").innerHTML=rows.length?rows.map(function(r){return rowHtml(r,false)}).join(""):'<tr><td colspan="6" class="empty">Nothing here right now.</td></tr>';
+    $("rows").innerHTML=rows.length?rows.map(function(r){return rowHtml(r,false)}).join(""):'<div class="empty">Nothing here right now.</div>';
     var lr=filter(state.leads,state.ltpl,state.lpay,state.lq);
-    $("leadRows").innerHTML=lr.length?lr.map(function(r){return rowHtml(r,true)}).join(""):'<tr><td colspan="6" class="empty">No leads yet.</td></tr>';
+    $("leadRows").innerHTML=lr.length?lr.map(function(r){return rowHtml(r,true)}).join(""):'<div class="empty">No leads match.</div>';
   }
   $("csv").addEventListener("click",function(){
     var lr=filter(state.leads,state.ltpl,state.lpay,state.lq);
@@ -315,8 +394,8 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
     if(!r){if($("editor").open)$("editor").close();return}
     state.editKey=key;
     $("edTitle").textContent=r.names;
-    $("edSub").innerHTML=esc((r.tpl==="baraat"?"Baraat":"Ram Mandir")+" · ")+'<span class="badge '+r.cls+'">'+esc(r.status)+'</span>';
-    $("edLinks").innerHTML=(r.url?'<a class="btn small" target="_blank" rel="noopener" href="'+esc(r.url)+'">Open website</a>':"")+(r.preview?'<a class="btn light small" target="_blank" rel="noopener" href="'+esc(r.preview)+'">View preview</a>':"");
+    $("edSub").innerHTML='<span class="sub">'+(r.tpl==="baraat"?"Baraat":"Ram Mandir")+'</span><span class="badge '+r.cls+'">'+esc(r.status)+'</span>'+(r.phone?'<span class="phone">'+waLink(r.phone)+'</span>':"");
+    $("edLinks").innerHTML=(r.url?'<a class="btn small" target="_blank" rel="noopener" href="'+esc(r.url)+'">Website</a>':"")+(r.preview?'<a class="btn light small" target="_blank" rel="noopener" href="'+esc(r.preview)+'">Preview</a>':"");
     var html="";
     if(r.tpl==="baraat")html=baraatEditor(r);else html=ramEditor(r);
     $("edBody").innerHTML=html;
@@ -331,29 +410,29 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
     var d=r.details||{},target=ref(r);
     var out="";
     if(!target){
-      return '<div class="sec"><h3>Contact</h3><p class="sub">This couple did not pay and their preview data was erased after 24 hours. Only the lead is kept:</p>'+
+      return '<div class="sec"><div class="sec-h"><h3>Contact</h3></div><p class="sub">This couple did not pay and their preview data was erased after 24 hours. Only the lead is kept:</p>'+
         '<div class="grid2"><div><div class="sub">Groom &amp; bride</div><div class="names">'+esc(r.names)+'</div></div><div><div class="sub">WhatsApp</div>'+(waLink(r.phone)||"—")+'</div></div></div>';
     }
-    out+='<form class="sec" id="detForm"><h3>Details</h3><div class="grid2">'+
+    out+='<form class="sec" id="detForm"><div class="sec-h"><h3>Details</h3></div><div class="grid2">'+
       input("groom","Groom's name",d.groom)+input("bride","Bride's name",d.bride)+
       input("whatsapp","WhatsApp number",d.whatsapp,"tel")+input("date","Wedding date",d.date,"date")+
       input("venueName","Venue name",d.venueName)+input("venueAddress","Venue address",d.venueAddress)+
       input("venueLink","Venue map link (optional)",d.venueLink,"url"," wide")+
       '<label class="field wide"><span>About the couple (optional)</span><textarea name="about" maxlength="600">'+esc(d.about||"")+'</textarea></label>'+
       '</div><div class="row"><button class="btn" type="submit">Save details</button><span class="msg" id="detMsg"></span></div></form>';
-    out+='<div class="sec"><h3>Photos</h3><p class="hint">Replace any photo. The first groom and bride photos are required; the others can be removed.</p><div class="photos" style="margin-top:10px">'+
-      SLOTS.map(function(s){var src=photoSrc(r,s);return '<div class="slot"><div class="img" style="'+(src?"background-image:url(&quot;"+esc(src)+"&quot;)":"")+'">'+(src?"":"Empty")+'</div><div class="lbl">'+esc(s.replace("-"," "))+'</div><div class="acts"><button class="btn light small" type="button" data-photo="'+s+'">'+(src?"Replace":"Add")+'</button>'+(src&&!REQUIRED[s]?'<button class="btn danger small" type="button" data-photo-remove="'+s+'">×</button>':"")+'</div></div>'}).join("")+
+    out+='<div class="sec"><div class="sec-h"><h3>Photos</h3><span class="sub">Groom 1 &amp; Bride 1 are required</span></div><div class="photos">'+
+      SLOTS.map(function(s){var src=photoSrc(r,s);return '<div class="slot"><div class="img'+(src?"":" none")+'" style="'+(src?"background-image:url(&quot;"+esc(src)+"&quot;)":"")+'">'+(src?"":"+")+'</div><span class="lbl">'+esc(slotName(s))+'</span><div class="acts"><button class="btn light small" type="button" data-photo="'+s+'">'+(src?"Replace":"Add")+'</button>'+(src&&!REQUIRED[s]?'<button class="btn danger small" type="button" data-photo-remove="'+s+'" aria-label="Remove">×</button>':"")+'</div></div>'}).join("")+
       '</div><input type="file" accept="image/*" id="photoInput" hidden><div class="msg" id="photoMsg" style="margin-top:8px"></div></div>';
     var media=r.site?{hero:r.site.hero_video_url,poster:r.site.hero_poster_url}:((r.draft&&r.draft.details&&r.draft.details.media)||{});
-    out+='<div class="sec video"><h3>Hero video</h3>'+
-      (media.hero?'<p class="sub">Their own video is showing'+(r.site?" on the live website.":" in their preview, and moves to the website when they pay.")+'</p><video controls muted playsinline preload="metadata" src="'+esc(media.hero)+'"'+(media.poster?' poster="'+esc(media.poster)+'"':"")+'></video>':
-        '<p class="sub">Still the sample Ram &amp; Sita video. Make theirs in Flow and upload the MP4 here'+(r.site?"":" — it shows in their preview straight away and moves to the website when they pay")+'.</p>')+
-      '<div class="row"><input type="file" accept="video/mp4" id="vidMain"><button class="btn small" type="button" id="vidUpload">Upload video</button></div>'+
-      '<p class="hint">Optional smaller copy for phones (720p MP4):</p><div class="row" style="margin-top:4px"><input type="file" accept="video/mp4" id="vid720"></div>'+
+    out+='<div class="sec video"><div class="sec-h"><h3>Hero video</h3></div>'+
+      (media.hero?'<p class="hint" style="margin-bottom:12px">Their own video is showing'+(r.site?" on the live website.":" in their preview, and moves to the website when they pay.")+'</p><video controls muted playsinline preload="metadata" src="'+esc(media.hero)+'"'+(media.poster?' poster="'+esc(media.poster)+'"':"")+'></video>':
+        '<p class="hint">Still the sample Ram &amp; Sita video. Make theirs in Flow and upload the MP4 here'+(r.site?"":" — it shows in their preview straight away and moves to the website when they pay")+'.</p>')+
+      '<div class="row file"><input type="file" accept="video/mp4" id="vidMain" aria-label="Hero video MP4"><button class="btn go small" type="button" id="vidUpload">Upload<span class="dot"><svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6"/></svg></span></button></div>'+
+      '<p class="hint" style="margin-top:14px">Optional smaller copy for phones (720p MP4)</p><div class="row file" style="margin-top:6px"><input type="file" accept="video/mp4" id="vid720" aria-label="Phone copy MP4"></div>'+
       '<div class="progress hide" id="vidProg"><i></i></div><div class="msg" id="vidMsg" style="margin-top:6px"></div>'+
       (media.hero?'<div class="row"><button class="btn danger small" type="button" id="vidClear">Go back to the sample video</button></div>':"")+'</div>';
     if(r.site){
-      out+='<div class="sec"><h3>Website</h3><label class="switch"><input type="checkbox" id="siteActive"'+(r.site.active?" checked":"")+'> Website is online</label><p class="hint">Switch it off to hide '+esc(siteUrl(r.site.slug))+' from guests (it answers "not found" until you switch it back on).</p><div class="msg" id="actMsg"></div></div>';
+      out+='<div class="sec"><div class="sec-h"><h3>Website</h3></div><label class="switch"><input type="checkbox" id="siteActive"'+(r.site.active?" checked":"")+'> Website is online</label><p class="hint">Switch it off to hide '+esc(siteUrl(r.site.slug))+' from guests (it answers "not found" until you switch it back on).</p><div class="msg" id="actMsg"></div></div>';
     }
     return out;
   }
@@ -361,12 +440,12 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
   function ramEditor(r){
     var out="";
     if(r.lead){
-      out+='<form class="sec" id="rmLeadForm"><h3>Lead</h3><div class="grid2">'+input("couple_names","Couple names",r.lead.couple_names)+input("phone","Phone / WhatsApp",r.lead.phone,"tel")+
+      out+='<form class="sec" id="rmLeadForm"><div class="sec-h"><h3>Lead</h3></div><div class="grid2">'+input("couple_names","Couple names",r.lead.couple_names)+input("phone","Phone / WhatsApp",r.lead.phone,"tel")+
         '</div><div class="row"><button class="btn" type="submit">Save</button><span class="msg" id="rmLeadMsg"></span></div></form>';
     }
     if(r.couple){
-      out+='<form class="sec" id="rmCoupleForm"><h3>Website</h3><div class="grid2">'+input("title","Page title",r.couple.title," wide")+input("contact","Contact number",r.couple.contact,"tel")+
-        '<label class="switch" style="align-self:end"><input type="checkbox" name="active"'+(r.couple.active?" checked":"")+'> Website is online</label>'+
+      out+='<form class="sec" id="rmCoupleForm"><div class="sec-h"><h3>Website</h3></div><div class="grid2">'+input("title","Page title",r.couple.title," wide")+input("contact","Contact number",r.couple.contact,"tel")+
+        '<label class="switch wide"><input type="checkbox" name="active"'+(r.couple.active?" checked":"")+'> Website is online</label>'+
         '</div><p class="hint">The wording, photos and events on the page are edited in the website builder.</p><div class="row"><button class="btn" type="submit">Save</button><span class="msg" id="rmCoupleMsg"></span></div></form>';
     }
     if(!out)out='<div class="sec"><p class="sub">Nothing to edit here.</p></div>';
