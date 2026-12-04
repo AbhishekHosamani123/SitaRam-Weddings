@@ -89,7 +89,7 @@ function applySocial(html, pageUrl) {
   const desc = metaContent(html, "og:description") || metaContent(html, "description") ||
     "Animated wedding invitation websites for Indian weddings — one beautiful link for events, venue map, photos and RSVP.";
   // drop every image tag (and the ones we re-add) so each appears exactly once
-  const drop = /<meta\b(?=[^>]*\b(?:property|name)=["'](?:og:image(?::[a-z]+)?|twitter:image(?::alt)?|twitter:card|og:site_name|og:url|og:title|og:description|og:type)["'])[^>]*>\s*/gi;
+  const drop = /<meta\b(?=[^>]*\b(?:property|name)=["'](?:og:image(?::[a-z_]+)?|twitter:image(?::alt)?|twitter:card|og:site_name|og:url|og:title|og:description|og:type)["'])[^>]*>\s*/gi;
   const ogUrl = metaContent(html, "og:url") || pageUrl;
   const type = metaContent(html, "og:type") || "website";
   const tags =
