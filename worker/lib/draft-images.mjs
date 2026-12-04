@@ -72,4 +72,10 @@ function decodeSlot(couple, slot) {
   return { mime: m[1], bytes: Buffer.from(m[2], "base64") };
 }
 
-export { SLOTS, externalizeImages, parseImagePath, decodeSlot, slotValue, shortHash };
+/** { mime, bytes } for a stored photo data URL, or null. */
+function decodeDataUrl(v) {
+  const m = typeof v === "string" ? DATA_URL_RE.exec(v) : null;
+  return m ? { mime: m[1], bytes: Buffer.from(m[2], "base64") } : null;
+}
+
+export { SLOTS, externalizeImages, parseImagePath, decodeSlot, decodeDataUrl, slotValue, shortHash };

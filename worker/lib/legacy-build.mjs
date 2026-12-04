@@ -40,6 +40,25 @@ function deferImageLoading(html) {
   );
 }
 
+// The Ram Mandir hero artwork is the page's Largest Contentful Paint, but it is
+// rendered by the Framer runtime after hydration, so the browser only starts
+// downloading it seconds after the HTML arrived. A high-priority preload (with
+// the exact srcset/sizes of the <img>, so the same candidate is chosen) starts
+// it immediately. Only added when the image is present in this page.
+const HERO_IMAGE_ID = "ELVgHUKqtqAl9gf1nwbYhSeTg";
+function preloadHeroImage(html) {
+  if (html.includes('data-srw-hero-preload')) return html;
+  const tag = (html.match(new RegExp("<img\\s[^>]*" + HERO_IMAGE_ID + "[^>]*>", "i")) || [])[0];
+  if (!tag) return html;
+  const srcset = (tag.match(/\ssrcset="([^"]*)"/) || [])[1];
+  const sizes = (tag.match(/\ssizes="([^"]*)"/) || [])[1];
+  const src = (tag.match(/\ssrc="([^"]*)"/) || [])[1];
+  if (!srcset && !src) return html;
+  const link = `<link rel="preload" as="image" fetchpriority="high" data-srw-hero-preload` +
+    (srcset ? ` imagesrcset="${srcset}"` + (sizes ? ` imagesizes="${sizes}"` : "") : ` href="${src}"`) + ">";
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => h + link) : html;
+}
+
 // `kind` is "html" (server markup) or "js" (Framer page bundle): values are
 // escaped for that target so both render exactly the same text.
 function applyNames(src, c, kind = "html") {
@@ -256,10 +275,12 @@ export function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainB
       main: mainBundleSrc.split(PAGE_BUNDLE).join(pageBundleName),
     };
     htmlOut = htmlOut.split(MAIN_BUNDLE).join(mainBundleName);
+    // preload the couple's own page bundle, not the template's (else both are downloaded)
+    htmlOut = htmlOut.split(PAGE_BUNDLE).join(pageBundleName);
 
     const escaped = String(c.title || "").replace(/</g, "\\u003c").replace(/"/g, '\\"');
     htmlOut = htmlOut.replace("</body>", `<script>(()=>{const t=${JSON.stringify(escaped)};const set=()=>{document.title=t;const tt=document.querySelector("title");if(tt&&tt.textContent!==t)tt.textContent=t};[0,500,1500,3000,5000,8000].forEach(d=>setTimeout(set,d));window.addEventListener("load",set)})()</script></body>`);
   }
 
-  return { html: deferImageLoading(htmlOut), c, warnings, bundles };
+  return { html: preloadHeroImage(deferImageLoading(htmlOut)), c, warnings, bundles };
 }

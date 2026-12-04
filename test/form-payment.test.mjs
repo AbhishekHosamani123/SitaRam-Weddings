@@ -60,6 +60,8 @@ test("verified payment marks the sheet row paid with the server secret", async (
     assert.deepEqual(out, { ok: true, payment_status: "paid" });
     const sheet = m.calls.find((c) => c.url.includes("sheet.example.test"));
     assert.equal(sheet.body.action, "paid");
+    // the Apps Script rejects any request without the form token, before the secret check
+    assert.equal(sheet.body.token, "sr-7f3c9d21a6b84e05");
     assert.equal(sheet.body.secret, "sheetsecret");
     assert.equal(sheet.body.folderId, REF);
     assert.equal(sheet.body.paymentId, "pay_1");

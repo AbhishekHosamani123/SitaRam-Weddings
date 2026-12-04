@@ -20,14 +20,21 @@ export function previewPaymentsEnabled(env) {
 async function rzpRequest(env, method, pathname, body) {
   const id = env.RZP_KEY_ID || "";
   const secret = env.RZP_KEY_SECRET || "";
-  const res = await fetch("https://api.razorpay.com/v1" + pathname, {
-    method,
-    headers: {
-      Authorization: "Basic " + btoa(id + ":" + secret),
-      "Content-Type": "application/json",
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    // bounded wait: a hung provider must not leave the checkout spinner running forever
+    res = await fetch("https://api.razorpay.com/v1" + pathname, {
+      method,
+      headers: {
+        Authorization: "Basic " + btoa(id + ":" + secret),
+        "Content-Type": "application/json",
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (e) {
+    throw new Error(e && e.name === "TimeoutError" ? "Payment provider timed out — try again in a moment." : "Payment provider unavailable — try again in a moment.");
+  }
   const text = await res.text();
   let json = {};
   try { json = text ? JSON.parse(text) : {}; } catch { /* non-JSON error body */ }
@@ -38,13 +45,24 @@ async function rzpRequest(env, method, pathname, body) {
 
 // create a payment order (this does not charge anything — the client-side
 // checkout completes it later)
-export function rzpCreateOrder(env, amountPaise, receipt) {
+// `notes` are stored on the Razorpay order and come back in webhooks, which is
+// how a payment is matched to its preview even if the browser never returns.
+export function rzpCreateOrder(env, amountPaise, receipt, notes = {}) {
   return rzpRequest(env, "POST", "/orders", {
     amount: amountPaise,
     currency: "INR",
     receipt: String(receipt || "").slice(0, 40),
-    notes: { product: "wedding-website" },
+    notes: { ...notes, product: "wedding-website" },
   });
+}
+
+export function rzpWebhookSignatureOk(env, rawBody, signature) {
+  const secret = env.RZP_WEBHOOK_SECRET;
+  if (!secret || !signature) return false;
+  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(String(signature), "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 // verify the signature Razorpay returns after a payment, using the key secret

@@ -1,18 +1,14 @@
 <!doctype html>
 <html lang="en">
 
-<head>
+<head><meta property="og:site_name" content="SitaRam Weddings"><meta property="og:type" content="website"><meta property="og:url" content="https://sita.ramweddings.workers.dev/create/"><meta property="og:title" content="Create your wedding website — SitaRam Weddings"><meta property="og:description" content="Personalise a wedding invitation template and get your own public website link — in minutes."><meta property="og:image" content="https://sita.ramweddings.workers.dev/og-image.jpg"><meta property="og:image:secure_url" content="https://sita.ramweddings.workers.dev/og-image.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="SitaRam Weddings — illustrated bride and groom, wedding invitation websites"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://sita.ramweddings.workers.dev/og-image.jpg"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Create your wedding website — SitaRam Weddings</title>
+  <title>Create Your Wedding Invitation Website in 2 Minutes | SitaRam Weddings</title>
+  <link rel="canonical" href="https://sita.ramweddings.workers.dev/create/">
+  <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="description"
     content="Personalise a wedding invitation template and get your own public website link — in minutes. Launch offer: ₹999 for the first 10 customers.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Create your wedding website — SitaRam Weddings">
-  <meta property="og:description" content="Personalise a wedding invitation template and get your own public website link — in minutes.">
-  <meta property="og:image" content="/mirror/framerusercontent.com/images/3JekLBRwVWegsCm3gX3wOcYeM.webp">
-  <link rel="icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%90%3C/text%3E%3C/svg%3E">
   <style>
     :root {
       --bg: #fff9f3;
@@ -661,9 +657,12 @@ a{color:var(--ink)}
 .photo-count{background:var(--ink);color:#fff;border:0;border-radius:999px}
 .photo-count b{color:var(--brand)}
 .photo-slot{background:#fff;border:1.5px dashed rgba(0,0,0,.18);border-radius:20px}
+.card.drop-active .photos-grid{outline:2px dashed var(--brand);outline-offset:6px;border-radius:20px}
+.photo-slot.drop-over{border:2px solid var(--brand)!important;transform:scale(1.03);transition:transform .15s}
 .photo-slot:hover{border-color:var(--brand)}
 .photo-slot.has{border-style:solid;border-color:transparent}
 .photo-slot .phint{color:var(--muted)}
+.photo-slot .phint .ratio{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;background:rgba(0,0,0,.06);font-weight:600;font-size:10.5px}
 .photo-slot .main-badge{background:var(--brand);color:#fff;border-radius:999px}
 .photo-slot .rm{background:var(--ink);color:#fff}
 
@@ -848,7 +847,8 @@ a{color:var(--ink)}
           <h3><span class="no">6</span> Photos</h3>
           <div
             style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <p class="sub" style="margin:0">Add up to <span class="photo-max">10</span> photos — the <b>big slot</b> is your main photo, the smaller slots fill the photos around it. Images are resized in your browser.</p>
+            <p class="sub" style="margin:0">Add up to <span class="photo-max">10</span> photos — the <b>big slot</b> is your main photo, the smaller slots fill the photos around it. You can select several photos at once or drag &amp; drop them here. Images are resized in your browser.</p>
+            <p class="sub ratio-tip" style="margin:6px 0 0">📐 <b>Best fit:</b> use a <b>landscape (3:2)</b> photo for the main photo and <b>square (1:1)</b> photos for the photo rings — other shapes get cropped at the edges.</p>
             <span class="photo-count" id="photoCount">Photos: <b id="photoCountNum">0</b> / <span id="photoMax">10</span></span>
           </div>
           <div class="bulk-bar">
@@ -1167,18 +1167,17 @@ a{color:var(--ink)}
             (src ? '<img src="' + src + '" alt="">' : "") +
             (src ? '<button type="button" class="rm" data-slot="' + slot + '" title="Remove">✕</button>' : "") +
             (isHero ? '<span class="main-badge">Main photo</span>' : "") +
-            '<div class="phint">Add photo<br>' + label + '</div>' +
-            '<input type="file" accept="image/*" aria-label="Upload ' + esc(label) + '" data-slot="' + slot + '">';
+            '<div class="phint">Add photo<br>' + label +
+              (isHero ? '<br><b class="ratio">Landscape 3:2</b>' : /^gallery/.test(slot) ? '<br><b class="ratio">Square 1:1</b>' : '') + '</div>' +
+            '<input type="file" accept="image/*" multiple aria-label="Upload ' + esc(label) + '" data-slot="' + slot + '">';
+          div.dataset.slot = slot;
           grid.appendChild(div);
         });
         grid.querySelectorAll("input[type=file]").forEach(function (inp) {
           inp.addEventListener("change", function () {
-            var f = inp.files && inp.files[0];
-            if (!f) return;
-            downscale(f, function (dataUrl) {
-              state.images[inp.dataset.slot] = dataUrl;
-              saveDraft(); renderPhotos(); schedulePreview();
-            });
+            var files = Array.prototype.slice.call(inp.files || []);
+            inp.value = "";
+            placePhotos(files, inp.dataset.slot);
           });
         });
         grid.querySelectorAll(".rm").forEach(function (btn) {
@@ -1235,6 +1234,78 @@ a{color:var(--ink)}
           }, 900, 0.8);
         });
       });
+
+      /* several photos picked or dropped on one slot: the 1st goes into that
+         slot, the rest fill the empty slots in order (main photo first) */
+      function placePhotos(files, startSlot) {
+        files = (files || []).filter(function (f) { return /^image\//.test(f.type || "") || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name || ""); });
+        if (!files.length) { toast("Please choose image files (JPG, PNG or WebP).", "err"); return; }
+        var targets = [];
+        if (startSlot) targets.push(startSlot);
+        PHOTO_SLOTS.forEach(function (pair) {
+          if (pair[0] !== startSlot && !state.images[pair[0]]) targets.push(pair[0]);
+        });
+        var plan = [];
+        for (var i = 0; i < files.length && i < targets.length; i++) plan.push([targets[i], files[i]]);
+        var skipped = files.length - plan.length;
+        if (!plan.length) { toast("All photo slots are full — remove a photo first.", "err"); return; }
+        var done = 0, failed = 0;
+        plan.forEach(function (p) {
+          downscale(p[1], function (dataUrl) {
+            if (dataUrl) state.images[p[0]] = dataUrl; else failed++;
+            done++;
+            if (done === plan.length) {
+              saveDraft(); renderPhotos(); schedulePreview();
+              var added = plan.length - failed;
+              if (failed) toast(failed + " photo(s) could not be read — try JPG or PNG.", "err");
+              else if (skipped) toast("Added " + added + " photos — " + skipped + " didn't fit (all slots full).", "err");
+              else if (plan.length > 1) toast(added + " photos added.", "ok");
+            }
+          });
+        });
+      }
+
+      /* drag & drop: onto a slot (starts there) or anywhere on the photos card */
+      (function () {
+        var card = $("photosGrid") && $("photosGrid").closest(".card");
+        if (!card) return;
+        var depth = 0;
+        function hasFiles(e) {
+          var t = e.dataTransfer && e.dataTransfer.types;
+          return !!t && Array.prototype.indexOf.call(t, "Files") !== -1;
+        }
+        function clearOver() {
+          depth = 0;
+          card.classList.remove("drop-active");
+          card.querySelectorAll(".photo-slot.drop-over").forEach(function (s) { s.classList.remove("drop-over"); });
+        }
+        card.addEventListener("dragenter", function (e) {
+          if (!hasFiles(e)) return;
+          e.preventDefault(); depth++; card.classList.add("drop-active");
+        });
+        card.addEventListener("dragover", function (e) {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          var slot = e.target.closest && e.target.closest(".photo-slot");
+          card.querySelectorAll(".photo-slot.drop-over").forEach(function (s) { if (s !== slot) s.classList.remove("drop-over"); });
+          if (slot) slot.classList.add("drop-over");
+        });
+        card.addEventListener("dragleave", function (e) {
+          if (!hasFiles(e)) return;
+          depth--; if (depth <= 0) clearOver();
+        });
+        card.addEventListener("drop", function (e) {
+          if (!hasFiles(e)) return;
+          e.preventDefault(); e.stopPropagation();
+          var slot = e.target.closest && e.target.closest(".photo-slot");
+          clearOver();
+          placePhotos(Array.prototype.slice.call(e.dataTransfer.files || []), slot ? slot.dataset.slot : null);
+        });
+        // a drop that misses the card must not navigate away and lose the form
+        window.addEventListener("dragover", function (e) { if (hasFiles(e)) e.preventDefault(); });
+        window.addEventListener("drop", function (e) { if (hasFiles(e)) e.preventDefault(); });
+      })();
 
       /* ---------- review summary ---------- */
       function renderReview() {

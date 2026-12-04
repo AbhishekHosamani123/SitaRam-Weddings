@@ -8,6 +8,9 @@
     "dashboard": "node server.js",
     "build": "node tools/build.js",
     "test": "node --test",
-    "build:watch": "node -e \"const{spawn}=require('child_process');const chokidar=null;console.log('Use: npm run build after saving changes')\""
+    "build:watch": "node -e \"const{spawn}=require('child_process');const chokidar=null;console.log('Use: npm run build after saving changes')\"",
+    "deploy": "node tools/deploy.mjs",
+    "deploy:check": "node tools/deploy.mjs --dry-run",
+    "images": "python -I _tools/make_image_variants.py"
   }
 }

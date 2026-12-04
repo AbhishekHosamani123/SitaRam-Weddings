@@ -36,7 +36,12 @@ const SITES_DIR = path.join(PUBLIC, "mirror", "framerusercontent.com", "sites", 
 const EVENTS_JS = path.join(PUBLIC, "mirror", "framerusercontent.com", "js", "wedding-events.js");
 const PAGE_BUNDLE = "VR998DU3WSRaZIpYrcWhMoQxMWGXSrJFDK6jx2eUMjE.DKHZzuKc.v3.mjs";
 const MAIN_BUNDLE = "script_main.BNALTGIK.v3.mjs";
-const SITE_URL = "https://sitaram-weddings.vercel.app";
+// Public origin used for canonical URLs, sitemap, Open Graph and structured
+// data. Override at build time when the site moves to its own domain:
+//   SITE_URL=https://www.example.com npm run build
+const SITE_URL = String(process.env.SITE_URL || "https://sita.ramweddings.workers.dev").replace(/\/+$/, "");
+const BRAND = "SitaRam Weddings";
+const WHATSAPP = "+91-84314-06956";
 const DEFAULT_TEMPLATE = "ram-mandir";
 const LANDING_SRC = path.join(TOOLS_DIR, "landing.html");
 const BUILDER_SRC = path.join(TOOLS_DIR, "builder.html");
@@ -45,7 +50,68 @@ const BUILDER_SRC = path.join(TOOLS_DIR, "builder.html");
 // helpers
 // ---------------------------------------------------------------------------
 function read(p) { return fs.readFileSync(p, "utf8"); }
-function write(p, s) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); }
+function write(p, s) {
+  if (/\.html$/i.test(p) && typeof s === "string") s = applySocial(applyFavicon(s), pageUrlFor(p));
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, s);
+}
+
+// One site icon (public/favicon.ico, favicon-32.png, apple-touch-icon.png) on
+// every page: drops whatever icon tags a template carried and adds ours.
+const FAVICON_TAGS =
+  '<link rel="icon" href="/favicon.ico" sizes="any">' +
+  '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">' +
+  '<link rel="apple-touch-icon" href="/apple-touch-icon.png">';
+function applyFavicon(html) {
+  if (!/<head[\s>]/i.test(html)) return html;
+  const out = html.replace(/<link\b[^>]*\brel=["']?(?:shortcut icon|icon|apple-touch-icon)["']?[^>]*>\s*/gi, "");
+  return out.replace(/<head\b[^>]*>/i, (m) => m + FAVICON_TAGS);
+}
+// Social preview (WhatsApp / Facebook / X / LinkedIn): one absolute 1200x630
+// JPG on every page — relative or WebP og:images are ignored by WhatsApp.
+// Couple websites get their own hero photo instead (worker.mjs setSocialImage).
+const OG_IMAGE = "/og-image.jpg";
+function pageUrlFor(p) {
+  const rel = path.relative(PUBLIC, p).split(path.sep).join("/");
+  if (rel.startsWith("..")) return SITE_URL + "/";
+  return SITE_URL + "/" + rel.replace(/(^|\/)index\.html$/, "$1");
+}
+function metaContent(html, key) {
+  const re = new RegExp(`<meta\\b(?=[^>]*\\b(?:property|name)=["']${key.replace(/[.:]/g, "\\$&")}["'])[^>]*>`, "i");
+  const tag = (html.match(re) || [])[0];
+  const m = tag && tag.match(/\bcontent=["']([^"']*)["']/i);
+  return m ? m[1] : "";
+}
+function applySocial(html, pageUrl) {
+  if (!/<head[\s>]/i.test(html)) return html;
+  const esc = (v) => String(v).replace(/&(?!(?:[a-z]+|#\d+);)/gi, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const title = metaContent(html, "og:title") || ((html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "SitaRam Weddings").trim();
+  const desc = metaContent(html, "og:description") || metaContent(html, "description") ||
+    "Animated wedding invitation websites for Indian weddings — one beautiful link for events, venue map, photos and RSVP.";
+  // drop every image tag (and the ones we re-add) so each appears exactly once
+  const drop = /<meta\b(?=[^>]*\b(?:property|name)=["'](?:og:image(?::[a-z]+)?|twitter:image(?::alt)?|twitter:card|og:site_name|og:url|og:title|og:description|og:type)["'])[^>]*>\s*/gi;
+  const ogUrl = metaContent(html, "og:url") || pageUrl;
+  const type = metaContent(html, "og:type") || "website";
+  const tags =
+    `<meta property="og:site_name" content="SitaRam Weddings">` +
+    `<meta property="og:type" content="${esc(type)}">` +
+    `<meta property="og:url" content="${esc(ogUrl)}">` +
+    `<meta property="og:title" content="${esc(title)}">` +
+    `<meta property="og:description" content="${esc(desc)}">` +
+    `<meta property="og:image" content="${SITE_URL}${OG_IMAGE}">` +
+    `<meta property="og:image:secure_url" content="${SITE_URL}${OG_IMAGE}">` +
+    `<meta property="og:image:type" content="image/jpeg">` +
+    `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` +
+    `<meta property="og:image:alt" content="SitaRam Weddings — illustrated bride and groom, wedding invitation websites">` +
+    `<meta name="twitter:card" content="summary_large_image">` +
+    `<meta name="twitter:image" content="${SITE_URL}${OG_IMAGE}">`;
+  return html.replace(drop, "").replace(/<head\b[^>]*>/i, (m) => m + tags);
+}
+// source pages the build serves as-is (not generated): keep their icon in step too
+const FAVICON_SOURCE_PAGES = [
+  path.join(__dirname, "..", "public", "engine", "ram-mandir-template.html"),
+  path.join(__dirname, "..", "public", "templates", "baraat", "index.html"),
+];
 
 function safeSlug(s) {
   return String(s || "")
@@ -79,6 +145,25 @@ function deferImageLoading(html) {
   return html.replace(/<img\b[^>]*>/gi, (tag) =>
     /\sloading\s*=/.test(tag) ? tag : tag.replace(/<img\b/i, '$& loading="lazy"')
   );
+}
+
+// The Ram Mandir hero artwork is the page's Largest Contentful Paint, but it is
+// rendered by the Framer runtime after hydration, so the browser only starts
+// downloading it seconds after the HTML arrived. A high-priority preload (with
+// the exact srcset/sizes of the <img>, so the same candidate is chosen) starts
+// it immediately. Only added when the image is present in this page.
+const HERO_IMAGE_ID = "ELVgHUKqtqAl9gf1nwbYhSeTg";
+function preloadHeroImage(html) {
+  if (html.includes('data-srw-hero-preload')) return html;
+  const tag = (html.match(new RegExp("<img\\s[^>]*" + HERO_IMAGE_ID + "[^>]*>", "i")) || [])[0];
+  if (!tag) return html;
+  const srcset = (tag.match(/\ssrcset="([^"]*)"/) || [])[1];
+  const sizes = (tag.match(/\ssizes="([^"]*)"/) || [])[1];
+  const src = (tag.match(/\ssrc="([^"]*)"/) || [])[1];
+  if (!srcset && !src) return html;
+  const link = `<link rel="preload" as="image" fetchpriority="high" data-srw-hero-preload` +
+    (srcset ? ` imagesrcset="${srcset}"` + (sizes ? ` imagesizes="${sizes}"` : "") : ` href="${src}"`) + ">";
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => h + link) : html;
 }
 
 function normalizeFramerText(source) {
@@ -386,12 +471,14 @@ function buildLegacyCouplePage(couple, templateHtml, pageBundleSrc, mainBundleSr
       write(path.join(SITES_DIR, mainBundleName), bundles.main);
     }
     htmlOut = htmlOut.split(MAIN_BUNDLE).join(mainBundleName);
+    // preload the couple's own page bundle, not the template's (else both are downloaded)
+    htmlOut = htmlOut.split(PAGE_BUNDLE).join(pageBundleName);
 
     const escaped = String(c.title || "").replace(/</g, "\\u003c").replace(/"/g, '\\"');
     htmlOut = htmlOut.replace("</body>", `<script>(()=>{const t=${JSON.stringify(escaped)};const set=()=>{document.title=t;const tt=document.querySelector("title");if(tt&&tt.textContent!==t)tt.textContent=t};[0,500,1500,3000,5000,8000].forEach(d=>setTimeout(set,d));window.addEventListener("load",set)})()</script></body>`);
   }
 
-  return { html: deferImageLoading(htmlOut), c, warnings, bundles };
+  return { html: preloadHeroImage(deferImageLoading(htmlOut)), c, warnings, bundles };
 }
 
 // ---------------------------------------------------------------------------
@@ -804,8 +891,17 @@ function buildGalleryPage(tpls) {
   const categoryText = categories.length ? categories.join(", ") : "wedding";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wedding Website Templates | SitaRam Weddings</title>
-<meta name="description" content="Browse our ${htmlEsc(categoryText)} wedding website designs. Pick one, personalise it, and share your wedding with everyone.">
+<title>Wedding Invitation Website Templates | SitaRam Weddings</title>
+<meta name="description" content="Browse ${htmlEsc(categoryText)} wedding invitation website templates by SitaRam Weddings. Open a live demo, personalise it in 2 minutes and share one link with your guests. ₹999.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="${SITE_URL}/templates/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SitaRam Weddings">
+<meta property="og:url" content="${SITE_URL}/templates/">
+<meta property="og:title" content="Wedding Invitation Website Templates | SitaRam Weddings">
+<meta property="og:description" content="Live demos of animated Indian wedding invitation website templates. Personalise yours in 2 minutes.">
+<meta property="og:image" content="${SITE_URL}/landing/hero-poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%90%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -957,10 +1053,205 @@ function buildTemplatesJson(tpls) {
   }));
 }
 
+// ---------------------------------------------------------------------------
+// SEO / AEO / GEO: structured data, robots, sitemap, llms.txt, manifest
+// ---------------------------------------------------------------------------
+function allLandingTemplates(builderTpls) {
+  return [...builderTpls, ...readShowcaseTemplates(new Set(builderTpls.map((t) => t.id)))]
+    .sort((a, b) => (a.order - b.order) || a.id.localeCompare(b.id));
+}
+
+function templateUrl(t) {
+  return SITE_URL + (t.previewUrl || `/templates/${encodeURIComponent(t.id)}/`);
+}
+
+function stripTags(html) {
+  return String(html)
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ").trim();
+}
+
+// The FAQ answers live once, as visible HTML in tools/landing.html; the
+// FAQPage schema and llms.txt are derived from it so they never drift apart.
+function extractFaq(landingSrc) {
+  const out = [];
+  const re = /<details[^>]*>\s*<summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p>\s*<\/details>/g;
+  let m;
+  while ((m = re.exec(landingSrc))) out.push({ q: stripTags(m[1]), a: stripTags(m[2]) });
+  return out;
+}
+
+function buildStructuredData(tpls, faq) {
+  const org = `${SITE_URL}/#organization`;
+  const site = `${SITE_URL}/#website`;
+  const graph = [
+    {
+      "@type": "Organization",
+      "@id": org,
+      name: BRAND,
+      alternateName: ["Sita Ram Weddings", "SitaRam Wedding Invitations"],
+      url: `${SITE_URL}/`,
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png` },
+      image: `${SITE_URL}/landing/hero-poster.jpg`,
+      description: "SitaRam Weddings makes animated wedding invitation websites and wedding website templates for Indian weddings.",
+      areaServed: { "@type": "Country", name: "India" },
+      knowsAbout: ["wedding invitation website", "wedding website templates", "digital wedding invitations", "Indian weddings", "Hindu wedding invitations"],
+      contactPoint: {
+        "@type": "ContactPoint",
+        telephone: WHATSAPP,
+        contactType: "customer support",
+        areaServed: "IN",
+        availableLanguage: ["English"],
+        hoursAvailable: { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], opens: "09:00", closes: "21:00" },
+      },
+      sameAs: ["https://wa.me/918431406956"],
+    },
+    {
+      "@type": "WebSite",
+      "@id": site,
+      url: `${SITE_URL}/`,
+      name: BRAND,
+      alternateName: "Sita Ram Weddings",
+      description: "Wedding invitation websites and wedding invitation website templates for Indian couples.",
+      inLanguage: "en-IN",
+      publisher: { "@id": org },
+    },
+    {
+      "@type": "WebPage",
+      "@id": `${SITE_URL}/#webpage`,
+      url: `${SITE_URL}/`,
+      name: "Wedding Invitation Website & Templates | SitaRam Weddings",
+      isPartOf: { "@id": site },
+      about: { "@id": `${SITE_URL}/#product` },
+      primaryImageOfPage: { "@type": "ImageObject", url: `${SITE_URL}/landing/hero-poster.jpg` },
+      inLanguage: "en-IN",
+      speakable: { "@type": "SpeakableSpecification", cssSelector: [".guide-lead", ".faq summary"] },
+    },
+    {
+      "@type": "Product",
+      "@id": `${SITE_URL}/#product`,
+      name: "Wedding Invitation Website",
+      brand: { "@type": "Brand", name: BRAND },
+      category: "Wedding invitation website template",
+      description: "A personalised, animated wedding invitation website: couple names, up to 6 events, venue map, photo gallery, countdown and WhatsApp RSVP, shared as one link.",
+      image: [`${SITE_URL}/landing/hero-poster.jpg`],
+      url: `${SITE_URL}/`,
+      offers: {
+        "@type": "Offer",
+        price: "999",
+        priceCurrency: "INR",
+        availability: "https://schema.org/InStock",
+        url: `${SITE_URL}/#templates`,
+        seller: { "@id": org },
+        areaServed: "IN",
+      },
+    },
+    {
+      "@type": "ItemList",
+      "@id": `${SITE_URL}/#templates`,
+      name: "Wedding invitation website templates",
+      numberOfItems: tpls.length,
+      itemListElement: tpls.map((t, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        item: {
+          "@type": "CreativeWork",
+          name: `${t.name} wedding invitation website template`,
+          description: t.tagline || "",
+          genre: t.category || "Wedding",
+          url: templateUrl(t),
+          creator: { "@id": org },
+        },
+      })),
+    },
+  ];
+  if (faq.length) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${SITE_URL}/#faq`,
+      mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    });
+  }
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+}
+
+function sitemapUrls(tpls) {
+  return [
+    { loc: `${SITE_URL}/`, priority: "1.0", changefreq: "weekly" },
+    ...tpls.map((t) => ({ loc: templateUrl(t), priority: "0.8", changefreq: "monthly" })),
+    { loc: `${SITE_URL}/create/`, priority: "0.7", changefreq: "monthly" },
+    { loc: `${SITE_URL}/sita-ram/`, priority: "0.6", changefreq: "monthly" },
+  ];
+}
+
+function buildSitemap(tpls) {
+  const today = new Date().toISOString().slice(0, 10);
+  const urls = sitemapUrls(tpls).map((u) =>
+    `  <url><loc>${htmlEsc(u.loc)}</loc><lastmod>${today}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+function buildRobots() {
+  // Search engines and AI answer engines (ChatGPT, Claude, Perplexity, Gemini,
+  // Copilot...) may all read the public pages. Private/duplicate areas are kept out.
+  const aiBots = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "anthropic-ai",
+    "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "Bingbot", "CCBot", "meta-externalagent", "DuckAssistBot"];
+  const disallow = ["/admin", "/api/", "/preview/", "/engine/", "/tpl/"];
+  const block = (ua) => [`User-agent: ${ua}`, "Allow: /", ...disallow.map((d) => `Disallow: ${d}`)].join("\n");
+  return [block("*"), ...aiBots.map(block), `Sitemap: ${SITE_URL}/sitemap.xml`, ""].join("\n\n");
+}
+
+function buildLlmsTxt(tpls, faq) {
+  const lines = [
+    `# ${BRAND}`,
+    "",
+    "> SitaRam Weddings (also written \"Sita Ram Weddings\") is an Indian service for creating animated wedding invitation websites from ready-made wedding invitation website templates. Couples pick a template, add names, events, venue map and photos in about 2 minutes, and share one link with every guest on WhatsApp. Launch price: ₹999 one-time (regular ₹3,999).",
+    "",
+    "## Key facts",
+    `- Website: ${SITE_URL}/`,
+    "- Product: personalised wedding invitation website (digital wedding invitation / e-invite) for Indian weddings",
+    "- Includes: couple and family names, up to 6 events (haldi, mehendi, sangeet, wedding, reception), Google Maps venue, photo gallery, countdown, WhatsApp RSVP",
+    "- Price: ₹999 launch offer for the first 10 couples, then ₹3,999; secure payment by Razorpay; free 24-hour preview link before paying",
+    "- Each couple gets their own link, e.g. /rashmi-abhishek",
+    "- Support: WhatsApp +91 84314 06956, every day 9:00–21:00 IST",
+    "",
+    "## Templates",
+    ...tpls.map((t) => `- [${t.name}](${templateUrl(t)}): ${t.category ? t.category + " — " : ""}${t.tagline || ""}`),
+    "",
+    "## Pages",
+    `- [Home: wedding invitation website & templates](${SITE_URL}/)`,
+    `- [Create your wedding website](${SITE_URL}/create/)`,
+    `- [Live example: Sita & Ram](${SITE_URL}/sita-ram/)`,
+    "",
+    "## FAQ",
+    ...faq.flatMap((f) => [`### ${f.q}`, f.a, ""]),
+  ];
+  return lines.join("\n");
+}
+
+function buildManifest() {
+  return JSON.stringify({
+    name: `${BRAND} — Wedding Invitation Websites`,
+    short_name: BRAND,
+    description: "Animated wedding invitation websites and templates for Indian weddings.",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    background_color: "#f8eee8",
+    theme_color: "#f8e6da",
+    lang: "en-IN",
+    icons: [
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+  }, null, 2);
+}
+
 function buildLandingPage(builderTpls) {
   const src = read(LANDING_SRC);
-  const tpls = [...builderTpls, ...readShowcaseTemplates(new Set(builderTpls.map((t) => t.id)))]
-    .sort((a, b) => (a.order - b.order) || a.id.localeCompare(b.id));
+  const tpls = allLandingTemplates(builderTpls);
   const cards = buildLandingCards(tpls);
   const names = tpls.map((t) => htmlEsc(t.name)).join(", ");
   const links = tpls.map((t) => `<a href="/templates/${encodeURIComponent(t.id)}/">${htmlEsc(t.name)}</a>`).join("\n");
@@ -969,13 +1260,15 @@ function buildLandingPage(builderTpls) {
     .split("{{TEMPLATE_FILTERS}}").join(buildLandingFilters(tpls))
     .split("{{TEMPLATE_SUMMARY}}").join(buildLandingSummary(tpls))
     .split("{{AVAILABLE_TEMPLATES}}").join(names || "New designs coming soon")
-    .split("{{TEMPLATE_LINKS}}").join(links);
+    .split("{{TEMPLATE_LINKS}}").join(links)
+    .split("{{STRUCTURED_DATA}}").join(buildStructuredData(tpls, extractFaq(src)))
+    .split("{{SITE_URL}}").join(SITE_URL);
 }
 
 function buildBuilderPage(tpls) {
   const src = read(BUILDER_SRC);
   const json = JSON.stringify(buildTemplatesJson(tpls)).replace(/</g, "\\u003c");
-  return src.split("{{TEMPLATES_JSON}}").join(json);
+  return src.split("{{TEMPLATES_JSON}}").join(json).split("{{SITE_URL}}").join(SITE_URL);
 }
 
 // ---------------------------------------------------------------------------
@@ -1028,6 +1321,16 @@ function main() {
 
   // 1) homepage = the landing page (sales page), generated from template registry
   write(path.join(PUBLIC, "index.html"), buildLandingPage(tpls));
+
+  // 1a) crawler / answer-engine files
+  {
+    const all = allLandingTemplates(tpls);
+    const faq = extractFaq(read(LANDING_SRC));
+    write(path.join(PUBLIC, "robots.txt"), buildRobots());
+    write(path.join(PUBLIC, "sitemap.xml"), buildSitemap(all));
+    write(path.join(PUBLIC, "llms.txt"), buildLlmsTxt(all, faq));
+    write(path.join(PUBLIC, "manifest.webmanifest"), buildManifest());
+  }
 
   // 1b) public self-service builder (no login) at /create/
   write(path.join(PUBLIC, "create", "index.html"), buildBuilderPage(tpls));
@@ -1087,6 +1390,13 @@ function main() {
     }
   }
   write(path.join(PUBLIC, "templates", "index.html"), buildGalleryPage(tpls));
+
+  for (const p of FAVICON_SOURCE_PAGES) {
+    if (!fs.existsSync(p)) continue;
+    const before = read(p);
+    const after = applySocial(applyFavicon(before), pageUrlFor(p));
+    if (after !== before) fs.writeFileSync(p, after);
+  }
 
   console.log(JSON.stringify(report, null, 2));
 }

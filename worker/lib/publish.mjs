@@ -58,11 +58,12 @@ export async function publishPreview(env, token) {
     return { slug: alreadyPublished[0].slug };
   }
 
-  const { json: rows } = await sbSelect(env, "couples", { select: "slug", order: "created_at.asc" });
-  const taken = new Set((rows || []).map((row) => String(row.slug).toLowerCase()));
   const bride = draft.draft_data.bride || {};
   const groom = draft.draft_data.groom || {};
-  const baseSlug = safeSlug((bride.firstName || "Bride") + "-" + (groom.firstName || "Groom"));
+  const baseSlug = safeSlug((groom.firstName || "Groom") + "-" + (bride.firstName || "Bride"));
+  // only slugs that can collide (base, base-2, base-3 …) — not the whole table
+  const { json: rows } = await sbSelect(env, "couples", { select: "slug", filters: { slug: `like.${baseSlug}*` } });
+  const taken = new Set((rows || []).map((row) => String(row.slug).toLowerCase()));
   let slug = baseSlug;
   for (let suffix = 2; taken.has(slug.toLowerCase()); suffix++) slug = `${baseSlug}-${suffix}`;
 

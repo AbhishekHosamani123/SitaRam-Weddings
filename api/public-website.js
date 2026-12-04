@@ -201,12 +201,12 @@ module.exports = async function handler(req, res) {
   //     re-publishing — an update keeps the same link.
   //   • otherwise, if the slug is taken (even by a same-named couple),
   //     append -2, -3 … so two couples never overwrite each other.
-  let slug = safeSlug(brideName + "-" + groomName);
+  let slug = safeSlug(groomName + "-" + brideName);
   let n = 2;
   const existing = all.find((x) => String(x.slug).toLowerCase() === slug && x.source === "public" && x.contact === contact);
   if (!existing) {
     const taken = new Set(all.map((x) => String(x.slug).toLowerCase()));
-    while (taken.has(slug)) slug = safeSlug(brideName + "-" + groomName) + "-" + n++;
+    while (taken.has(slug)) slug = safeSlug(groomName + "-" + brideName) + "-" + n++;
   }
 
   // paying is required to go live — unless this couple has already paid and

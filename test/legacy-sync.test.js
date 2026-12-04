@@ -125,7 +125,7 @@ test("the Cloudflare Worker build renders the same page as tools/build.js", asyn
   const W = await import("../worker/lib/legacy-build.mjs");
   const L = RENDER.legacySources();
   const fromNode = BUILD.buildLegacyCouplePage(couple, L.html, L.pageBundle, L.mainBundle, { rootOnly: false, noWrite: true });
-  const fromWorker = W.buildLegacyCouplePage(couple, L.html, L.pageBundle, L.mainBundle, { rootOnly: false, siteUrl: "https://sitaram-weddings.vercel.app" });
+  const fromWorker = W.buildLegacyCouplePage(couple, L.html, L.pageBundle, L.mainBundle, { rootOnly: false, siteUrl: "https://sita.ramweddings.workers.dev" }); // = tools/build.js SITE_URL
   assert.equal(fromWorker.html, fromNode.html);
   assert.equal(fromWorker.bundles.page, fromNode.bundles.page);
 });

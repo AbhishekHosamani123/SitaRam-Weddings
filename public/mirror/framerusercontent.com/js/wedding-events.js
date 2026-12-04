@@ -103,50 +103,14 @@
       const ev = events[n - 1];
       if (!ev) { if (card.style.display !== 'none') { card.style.display = 'none'; changed++; } continue; }
       if (card.style.display === 'none') { card.style.display = ''; changed++; }
-      const cardW = card.getBoundingClientRect().width;
       const ps = [...card.querySelectorAll('p')];
       for (const p of ps) {
-        // Custom event text can be longer than the template's defaults. Each row
-        // is an absolutely positioned single-line slot, so a wrapped extra line
-        // lands on top of the next row. Keep data rows on one line (the template
-        // ships white-space:pre), widen the shrink-to-fit row box to the card's
-        // inner width, and shrink the font only when a line still doesn't fit.
-        // The note is the last row, so it alone may wrap downward into the
-        // frame's decorative space.
         const t = (p.textContent || '').trim();
-        let key = null;
-        for (const k of Object.keys(LEGACY)) {
-          if (LEGACY[k].includes(t)) { key = k; break; }
-        }
-        if (!key && t) {
-          for (const k of Object.keys(LEGACY)) {
-            if (String(ev[k] || '') === t) { key = k; break; }
-          }
-        }
-        if (key) {
+        for (const key of Object.keys(LEGACY)) {
+          if (!LEGACY[key].includes(t)) continue;
           const value = ev[key];
           if (typeof value === 'string' && p.textContent !== value) { p.textContent = value; changed++; }
-        }
-        const isNote = key === 'note';
-        p.style.whiteSpace = isNote ? 'pre-wrap' : 'pre';
-        p.style.overflowWrap = isNote ? 'anywhere' : 'normal';
-        p.style.maxWidth = '100%';
-        // widening the row box makes its own text alignment matter — the event
-        // title has no --framer-text-alignment of its own and would hug the box's
-        // left edge instead of staying centered in the card
-        p.style.textAlign = 'center';
-        const parent = p.parentElement;
-        if (parent) {
-          parent.style.maxWidth = '100%';
-          // the row's centering transform keeps it centered while it is wider
-          parent.style.width = 'calc(100% - 20px)';
-        }
-        if (cardW > 40 && !isNote) {
-          const fs = parseFloat(getComputedStyle(p).fontSize) || 13;
-          const avail = cardW - 20;
-          if (p.scrollWidth > avail && fs > 8) {
-            p.style.fontSize = Math.max(8, Math.floor((fs * avail / p.scrollWidth) * 10) / 10) + 'px';
-          }
+          break;
         }
       }
     }
@@ -160,52 +124,10 @@
     if (map && mapArea && venue) {
       const locationLayout = mapArea.parentElement;
       const siblings = locationLayout ? [...locationLayout.children].filter((el) => el !== mapArea) : [];
-
-      // the section's decorative backdrop image spans the whole area and
-      // intercepts clicks (map, recenter, copy button) — let them pass through
-      const bgWrap = [...document.querySelectorAll('[data-framer-name]')]
-        .find((el) => el.getAttribute('data-framer-name') === 'Location & Countdown BG');
-      if (bgWrap) {
-        let bgImgHost = bgWrap.querySelector('img');
-        if (bgImgHost) bgImgHost = bgImgHost.parentElement;
-        if (bgImgHost) bgImgHost.style.pointerEvents = 'none';
-        const bgImg = bgWrap.querySelector('img');
-        if (bgImg) bgImg.style.pointerEvents = 'none';
-      }
-
-      // venue area: the sibling that holds the venue card (title/address/copy button)
-      const venueArea = siblings.find((el) =>
-        el.querySelector && el.querySelector('button[aria-label="Copy address to clipboard"]')
-      ) || siblings.find((el) => el.children.length >= 2);
-      const venueCard = venueArea && venueArea.querySelector('button[aria-label="Copy address to clipboard"]')
-        ? venueArea.querySelector('button[aria-label="Copy address to clipboard"]').closest('div')
-        : null;
-
-      // single-venue mode: hide the multi-location tab buttons only — never the
-      // venue card area itself (a previous version hid the whole area here)
-      const isLocTab = (b) => /^Location(?:\s|$)/.test((b.textContent || '').trim());
-      for (const b of [...(locationLayout || document).querySelectorAll('button')].filter(isLocTab)) {
-        // climb while every sibling is also a Location tab — hide the whole tab row,
-        // stopping before anything that contains the venue card
-        let target = b;
-        for (let up = 0; up < 5; up++) {
-          const parent = target.parentElement;
-          if (!parent || parent === venueArea || parent === locationLayout) break;
-          const kids = [...parent.children];
-          if (kids.length && kids.every((c) => c === target || (c.tagName === 'BUTTON' && isLocTab(c)))) {
-            target = parent;
-          } else break;
-        }
-        if (venueArea && (target === venueArea || venueArea.contains(target))) {
-          // tabs share a wrapper with the venue card — hide the button's own row
-          let inner = b.parentElement;
-          while (inner && inner !== venueArea && inner.children.length === 1) inner = inner.parentElement;
-          (inner && inner !== venueArea ? inner : b).style.display = 'none';
-        } else {
-          target.style.display = 'none';
-        }
-      }
-
+      const locationButtons = siblings.find((el) =>
+        [...el.querySelectorAll('button')].some((button) => /^Location(?:\s|$)/.test(button.textContent.trim()))
+      );
+      const venueCard = siblings.find((el) => el !== locationButtons && el.children.length >= 2);
       const venueName = venue.venueName || venue.name || '';
       const streetAddress = venue.venueAddress || '';
       const cityParts = (venue.city || '').split(',').map((part) => part.trim()).filter(Boolean);
@@ -214,51 +136,8 @@
       )].filter(Boolean).join(', ');
       if (venueName && venueCard && venueCard.children[0]) venueCard.children[0].textContent = venueName;
       if (venueAddress && venueCard && venueCard.children[1]) venueCard.children[1].textContent = venueAddress;
-
-      // copy-address-to-clipboard button (template ships it without a handler;
-      // the section's full-size background image paints over it, so lift it —
-      // and the frame clip cuts the card's bottom, so pin it to the top-right)
-      const copyBtn = venueCard && venueCard.querySelector('button[aria-label="Copy address to clipboard"]');
-      if (copyBtn) {
-        copyBtn.style.zIndex = '500';
-        copyBtn.style.top = '16px';
-        copyBtn.style.bottom = 'auto';
-        if (!copyBtn.dataset.srwCopyBound) {
-        copyBtn.dataset.srwCopyBound = '1';
-        copyBtn.addEventListener('click', () => {
-          const text = [venueName, venueAddress].filter(Boolean).join(', ');
-          const flash = () => {
-            copyBtn.style.background = 'rgba(255, 255, 255, 0.45)';
-            copyBtn.setAttribute('aria-label', 'Address copied to clipboard');
-            setTimeout(() => {
-              copyBtn.style.background = '';
-              copyBtn.setAttribute('aria-label', 'Copy address to clipboard');
-            }, 1600);
-          };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(flash).catch(() => {
-              // clipboard API can reject without a user gesture — fall back
-              const ta = document.createElement('textarea');
-              ta.value = text;
-              ta.style.position = 'fixed';
-              ta.style.opacity = '0';
-              document.body.appendChild(ta);
-              ta.select();
-              try { document.execCommand('copy'); flash(); } catch { /* ignore */ }
-              ta.remove();
-            });
-          } else {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); flash(); } catch { /* ignore */ }
-            ta.remove();
-          }
-        });
-        }
+      if (locationButtons) {
+        locationButtons.style.display = 'none';
       }
 
       const query = venue.lat && venue.lng
@@ -271,55 +150,30 @@
         mapsLink.setAttribute('aria-label', 'Open ' + (venueName || 'wedding venue') + ' in Google Maps');
       }
       const mapTitle = 'Map showing ' + (venueName || venueAddress || 'wedding venue');
+      const embedUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(query) + '&output=embed';
+      let mapFrame = map.querySelector('iframe[data-wedding-map]');
+      if (!mapFrame) {
+        map.innerHTML = '';
+        mapFrame = document.createElement('iframe');
+        mapFrame.dataset.weddingMap = 'true';
+        mapFrame.setAttribute('loading', 'lazy');
+        mapFrame.setAttribute('allowfullscreen', '');
+        mapFrame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+        mapFrame.style.position = 'absolute';
+        mapFrame.style.inset = '0';
+        mapFrame.style.width = '100%';
+        mapFrame.style.height = '100%';
+        mapFrame.style.border = '0';
+        mapFrame.style.zIndex = '1000';
+        map.appendChild(mapFrame);
+      }
+      mapFrame.title = mapTitle;
+      if (mapFrame.src !== embedUrl) mapFrame.src = embedUrl;
       map.setAttribute('role', 'region');
       map.setAttribute('aria-label', mapTitle);
-
-      if (venue.lat && venue.lng) {
-        // coordinates present — the page bundle carries them in the Framer Map
-        // component's config, so let the template's native Leaflet map render
-        // (full pan/zoom + working recenter). Remove any fallback embed.
-        const staleFrame = map.querySelector('iframe[data-wedding-map]');
-        if (staleFrame) staleFrame.remove();
-      } else {
-        // no coordinates — fall back to a Google embed keyed on the address
-        const embedUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(query) + '&output=embed';
-        let mapFrame = map.querySelector('iframe[data-wedding-map]');
-        if (!mapFrame) {
-          map.innerHTML = '';
-          mapFrame = document.createElement('iframe');
-          mapFrame.dataset.weddingMap = 'true';
-          mapFrame.setAttribute('loading', 'lazy');
-          mapFrame.setAttribute('allowfullscreen', '');
-          mapFrame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
-          mapFrame.style.position = 'absolute';
-          mapFrame.style.inset = '0';
-          mapFrame.style.width = '100%';
-          mapFrame.style.height = '100%';
-          mapFrame.style.border = '0';
-          mapFrame.style.zIndex = '1000';
-          map.appendChild(mapFrame);
-        }
-        mapFrame.title = mapTitle;
-        if (mapFrame.src !== embedUrl) mapFrame.src = embedUrl;
-        map.style.position = 'relative';
-        map.style.minHeight = '320px';
-        map.style.overflow = 'hidden';
-      }
-
-      // the template's "Location Frame" clips its content — shrink the map/venue
-      // row to the frame's visible budget so the venue card's copy button and
-      // the map controls stay inside the visible (and clickable) area
-      const clipFrame = locationFrame.closest('[data-framer-name="Location Frame"]');
-      if (clipFrame) {
-        const fr = clipFrame.getBoundingClientRect();
-        const rr = locationLayout.getBoundingClientRect();
-        const avail = fr.bottom - rr.top;
-        if (avail > 250 && rr.height > avail + 2) {
-          locationLayout.style.height = Math.round(avail) + 'px';
-          for (const kid of locationLayout.children) kid.style.height = '100%';
-          map.style.height = '100%';
-        }
-      }
+      map.style.position = 'relative';
+      map.style.minHeight = '320px';
+      map.style.overflow = 'hidden';
     }
     return changed;
   }

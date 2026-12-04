@@ -20,3 +20,7 @@ public/mirror/framerusercontent.com/sites/*/pv-*.mjs
 _tools/rzp_shots/
 _tools/e2e_images.json
 _tools/e2e_context.json
+
+# local backups and source artwork (not part of the site)
+_perf_backup_*/
+favian Icon.webp

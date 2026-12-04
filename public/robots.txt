@@ -1,0 +1,130 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: CCBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: meta-externalagent
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /preview/
+Disallow: /engine/
+Disallow: /tpl/
+
+Sitemap: https://sita.ramweddings.workers.dev/sitemap.xml
+

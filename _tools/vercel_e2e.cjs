@@ -1,12 +1,16 @@
 /**
- * Live E2E test against https://sitaram-weddings.vercel.app
+ * Live E2E test against the deployed site (default https://sita.ramweddings.workers.dev,
+ * override with E2E_BASE). It writes REAL rows to Supabase, so it is deliberately
+ * NOT named *_test.cjs: `npm test` must never pick it up. Run it by hand only.
  * Simulates a self-serve customer: browse → build → preview → pay → publish.
  * Payment is completed via a locally-signed Razorpay verify (same pattern as
  * _tools/rzp_verify_publish_test.py) because checkout UIs cannot be automated.
  * Secrets are read from Framer/.env and never printed.
  *
- * Run: node _tools/vercel_e2e_test.cjs
- * Output: _tools/e2e_context.json (for the cleanup script) + console summary.
+ * Run: node _tools/vercel_e2e.cjs             deletes its own Supabase data when done
+ *      E2E_KEEP=1 node _tools/vercel_e2e.cjs  keeps the data to inspect; remove it later
+ *                                             with node _tools/vercel_e2e_cleanup.cjs
+ * Output: _tools/e2e_context.json + console summary.
  */
 const fs = require("fs");
 const path = require("path");
@@ -18,7 +22,10 @@ for (const line of fs.readFileSync(path.join(ROOT, ".env"), "utf8").split(/\r?\n
   if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
 }
 
-const BASE = process.env.E2E_BASE || "https://sitaram-weddings.vercel.app";
+const BASE = (process.env.E2E_BASE || "https://sita.ramweddings.workers.dev").replace(/\/+$/, "");
+const KEEP = process.env.E2E_KEEP === "1";
+let currentCtx = null; // the running test's context, for clean-up after a crash
+const { cleanupRun, E2E_NAME_PREFIX } = require("./vercel_e2e_cleanup.cjs");
 const KEY_ID = process.env.RZP_KEY_ID || "";
 const KEY_SECRET = process.env.RZP_KEY_SECRET || "";
 const AMOUNT = Number(process.env.WEBSITE_PRICE_PAISE || 99900);
@@ -44,6 +51,7 @@ async function jfetch(url, opts = {}) {
   const bride = "Meera", groom = "Arjun";
   const contact = "98" + String(Date.now()).slice(-8);
   const ctx = { base: BASE, bride, groom, contact, stamp };
+  currentCtx = ctx;
 
   // 1 — public pages
   const land = await jfetch(BASE + "/");
@@ -60,8 +68,8 @@ async function jfetch(url, opts = {}) {
     body: JSON.stringify({
       template: "ram-mandir",
       couple: {
-        bride: { firstName: bride, fullName: "Meera Sharma", parents: "Shri. Gupta & Smt. Devi" },
-        groom: { firstName: groom, fullName: "Arjun Patel", parents: "Shri. Patel & Smt. Meena" },
+        bride: { firstName: bride, fullName: E2E_NAME_PREFIX + "Meera Sharma", parents: "Shri. Gupta & Smt. Devi" },
+        groom: { firstName: groom, fullName: E2E_NAME_PREFIX + "Arjun Patel", parents: "Shri. Patel & Smt. Meena" },
         contact,
         invitation: {
           headline: "{bride} weds {groom}",
@@ -86,7 +94,9 @@ async function jfetch(url, opts = {}) {
   const ds = await jfetch(BASE + "/api/draft-site?token=" + token);
   const dsOk = ds.status === 200
     && ds.text.includes(bride) && ds.text.includes(groom)
-    && (ds.text.match(/data:image\/jpeg;base64/g) || []).length >= 3;
+    // photos are served as /api/draft-image/<token>/<slot>-<hash>.jpg (older builds inlined data URLs)
+    && (new Set(ds.text.match(/\/api\/draft-image\/[a-f0-9]{64}\/[A-Za-z0-9]+/g) || []).size >= 3
+      || (ds.text.match(/data:image\/jpeg;base64/g) || []).length >= 3);
   check("draft-site renders names + 3 uploaded images", dsOk, "status " + ds.status);
 
   // 4 — Razorpay order for this draft
@@ -137,8 +147,6 @@ async function jfetch(url, opts = {}) {
     && page.text.includes(bride) && page.text.includes(groom)
     && !page.text.includes("data:image"); // draft data URLs must not leak into published page
   check("live website 200 + names, no draft data", pageOk, "status " + page.status);
-  const worker = await jfetch("https://sita.ramweddings.workers.dev/" + slug + "/");
-  check("live website also on worker domain", worker.status === 200 && worker.text.includes(bride), "status " + worker.status);
 
   // image URLs on the published page come from Supabase storage
   const imgMatch = page.text.match(/https:[^"']+\/storage\/v1\/object\/public\/[^"']+/);
@@ -149,12 +157,24 @@ async function jfetch(url, opts = {}) {
     check("published gallery image loads from storage", false, "no storage image URL found in page");
   }
 
-  finish();
+  return finish();
 
-  function finish() {
+  async function finish() {
     fs.writeFileSync(path.join(__dirname, "e2e_context.json"), JSON.stringify(ctx, null, 2));
     const failed = results.filter((r) => !r.ok);
     console.log("\n" + (failed.length ? failed.length + " FAILED / " : "ALL ") + results.length + " checks — slug: " + (ctx.slug || "n/a"));
+    await cleanUp(ctx);
     process.exit(failed.length ? 1 : 0);
   }
-})().catch((e) => { console.error("E2E crashed:", e && e.message); process.exit(2); });
+})().catch(async (e) => {
+  console.error("E2E crashed:", e && e.message);
+  await cleanUp(currentCtx);
+  process.exit(2);
+});
+
+// The run's Supabase rows and images are removed whether it passed, failed or crashed.
+async function cleanUp(ctx) {
+  if (!ctx) return;
+  if (KEEP) { console.log("E2E_KEEP=1: test data kept. Remove it with: node _tools/vercel_e2e_cleanup.cjs"); return; }
+  try { await cleanupRun(ctx); } catch (e) { console.error("E2E cleanup failed:", e.message, "- run: node _tools/vercel_e2e_cleanup.cjs --all"); }
+}

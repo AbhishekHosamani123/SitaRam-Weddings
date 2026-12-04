@@ -10,6 +10,17 @@
     "run_worker_first": true
   },
   "vars": {
-    "WEBSITE_PRICE_PAISE": "99900"
-  }
+    // TEMP ₹1 live test — set both back to "99900" after the test payment
+    "WEBSITE_PRICE_PAISE": "100",
+    "FORM_PRICE_PAISE": "100"
+  },
+  // Edge-wide rate limit for the public POST APIs (create preview, Razorpay
+  // order/verify, publish). Counted per endpoint + client IP; worker.mjs falls
+  // back to a per-isolate counter if this binding is unavailable.
+  "ratelimits": [
+    { "name": "RL_WRITE", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
+  ],
+  // Workers Logs: structured JSON logs from worker.mjs (log()) are searchable
+  // in the dashboard. Included in the Workers Free plan's daily quota.
+  "observability": { "enabled": true }
 }

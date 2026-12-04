@@ -1,0 +1,45 @@
+# SitaRam Weddings
+
+> SitaRam Weddings (also written "Sita Ram Weddings") is an Indian service for creating animated wedding invitation websites from ready-made wedding invitation website templates. Couples pick a template, add names, events, venue map and photos in about 2 minutes, and share one link with every guest on WhatsApp. Launch price: ₹999 one-time (regular ₹3,999).
+
+## Key facts
+- Website: https://sita.ramweddings.workers.dev/
+- Product: personalised wedding invitation website (digital wedding invitation / e-invite) for Indian weddings
+- Includes: couple and family names, up to 6 events (haldi, mehendi, sangeet, wedding, reception), Google Maps venue, photo gallery, countdown, WhatsApp RSVP
+- Price: ₹999 launch offer for the first 10 couples, then ₹3,999; secure payment by Razorpay; free 24-hour preview link before paying
+- Each couple gets their own link, e.g. /rashmi-abhishek
+- Support: WhatsApp +91 84314 06956, every day 9:00–21:00 IST
+
+## Templates
+- [Ram Mandir](https://sita.ramweddings.workers.dev/templates/ram-mandir/): Hindu — A divine temple-inspired invitation with ornate gold detailing
+- [Baraat](https://sita.ramweddings.workers.dev/templates/baraat/): Illustrated — A playful illustrated invite: the couple walks in with an elephant and a peacock, with your story, venue map and a scratch-to-reveal date card.
+
+## Pages
+- [Home: wedding invitation website & templates](https://sita.ramweddings.workers.dev/)
+- [Create your wedding website](https://sita.ramweddings.workers.dev/create/)
+- [Live example: Sita & Ram](https://sita.ramweddings.workers.dev/sita-ram/)
+
+## FAQ
+### How do I make a wedding invitation website?
+Open SitaRam Weddings, choose a wedding invitation website template, tap “Want Yours?” and fill in your names, wedding events, venue and photos. You get a preview link instantly, and after a ₹999 payment your site is published at its own link, like yoursite/rashmi-abhishek.
+
+### How much does a wedding invitation website cost?
+SitaRam Weddings costs ₹999 (one-time) during the launch offer for the first 10 couples, instead of the regular ₹3,999. There is no subscription and no app to install.
+
+### What is included in the wedding website template?
+Every template is a complete wedding website: couple and family names, an animated invitation, up to 6 events with dates and times, Google Maps venue directions, a photo gallery, a live countdown to the wedding day, and RSVP over WhatsApp. It works on every phone and computer.
+
+### Can I share my wedding invitation website on WhatsApp?
+Yes. Your wedding website is a single link, so you can share it on WhatsApp, Instagram, SMS or email. It shows a rich preview with your names and opens instantly in any browser.
+
+### Do you have Hindu and Indian wedding invitation templates?
+Yes. Our designs are made for Indian weddings — including the temple-inspired Ram Mandir template with gold detailing and the illustrated Baraat template with an elephant and peacock. More regional designs are on the way.
+
+### Can I edit my wedding website after it is published?
+Yes. You can update names, dates, venues or photos anytime — the link stays the same, so guests always see the latest details.
+
+### Is a digital wedding invitation better than a printed card?
+A digital wedding invitation website reaches every guest instantly, costs less than printing and courier, never gets lost, and can hold far more than a card: every event, directions, photos and a countdown. Many couples send both.
+
+### Who is SitaRam Weddings?
+SitaRam Weddings is an Indian studio that makes animated wedding invitation websites. We are available every day from 9:00 to 21:00 on WhatsApp at +91 84314 06956.

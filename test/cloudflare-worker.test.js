@@ -26,13 +26,14 @@ test("serves static assets without sending them to the API host", async () => {
   }
 });
 
-test("proxies preview APIs with the public host and rewrites preview links", async () => {
+// The worker used to proxy these routes to a Vercel backend (API_ORIGIN). Since
+// the native worker platform (2bd850d) it talks to Supabase/Razorpay itself;
+// these tests cover the same three situations against the native behaviour.
+test("preview API answers natively and refuses cleanly when storage is not configured", async () => {
   const worker = await getWorker();
   const originalFetch = globalThis.fetch;
-  let upstreamRequest;
-  globalThis.fetch = async (url, init) => {
-    upstreamRequest = { url: String(url), init };
-    return Response.json({ preview_url: `${API_ORIGIN}/preview/${"a".repeat(64)}` }, { status: 201 });
+  globalThis.fetch = async () => {
+    throw new Error("No upstream should be contacted without Supabase configuration.");
   };
   try {
     const response = await worker.fetch(new Request("https://sita.example/api/create-preview", {
@@ -40,54 +41,52 @@ test("proxies preview APIs with the public host and rewrites preview links", asy
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ template: "ram-mandir" }),
     }), {
-      API_ORIGIN,
       ASSETS: { fetch: async () => new Response("not found", { status: 404 }) },
     });
-    assert.equal(upstreamRequest.url, `${API_ORIGIN}/api/create-preview`);
-    assert.equal(upstreamRequest.init.headers.get("x-forwarded-host"), "sita.example");
-    assert.equal(upstreamRequest.init.headers.get("x-forwarded-proto"), "https");
-    assert.deepEqual(JSON.parse(new TextDecoder().decode(upstreamRequest.init.body)), { template: "ram-mandir" });
-    assert.equal(response.status, 201);
-    assert.equal((await response.json()).preview_url, `https://sita.example/preview/${"a".repeat(64)}`);
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /Supabase/);
     assert.equal(response.headers.get("cache-control"), "no-store");
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("proxies missing dynamic wedding pages to the backend", async () => {
+test("missing dynamic wedding pages are looked up in Supabase and 404 when absent", async () => {
   const worker = await getWorker();
   const originalFetch = globalThis.fetch;
-  let upstreamUrl;
+  let lookedUp;
   globalThis.fetch = async (url) => {
-    upstreamUrl = String(url);
-    return new Response("<h1>Wedding page</h1>", { status: 200, headers: { "content-type": "text/html" } });
+    lookedUp = String(url);
+    return Response.json([]);
   };
   try {
     const response = await worker.fetch(new Request("https://sita.example/aarohi-vihaan/"), {
-      API_ORIGIN,
+      SUPABASE_URL: API_ORIGIN,
+      SUPABASE_SERVICE_ROLE_KEY: "k",
       ASSETS: { fetch: async () => new Response("not found", { status: 404 }) },
     });
-    assert.equal(upstreamUrl, `${API_ORIGIN}/aarohi-vihaan/`);
-    assert.equal(await response.text(), "<h1>Wedding page</h1>");
+    assert.match(lookedUp, /\/rest\/v1\/couples\?select=\*&slug=eq\.aarohi-vihaan&limit=1$/);
+    assert.equal(response.status, 404);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("returns a clear gateway error when the backend cannot be reached", async () => {
+test("returns a clear, retryable error when the database cannot be reached", async () => {
   const worker = await getWorker();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => {
     throw new Error("upstream unavailable");
   };
   try {
-    const response = await worker.fetch(new Request("https://sita.example/api/create-preview", { method: "POST" }), {
-      API_ORIGIN,
+    const response = await worker.fetch(new Request("https://sita.example/someone-unreachable/"), {
+      SUPABASE_URL: API_ORIGIN,
+      SUPABASE_SERVICE_ROLE_KEY: "k",
       ASSETS: { fetch: async () => new Response("not found", { status: 404 }) },
     });
-    assert.equal(response.status, 502);
-    assert.match((await response.json()).error, /temporarily unavailable/i);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("retry-after"), "5");
+    assert.match(await response.text(), /refresh/i);
   } finally {
     globalThis.fetch = originalFetch;
   }

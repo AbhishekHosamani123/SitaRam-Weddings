@@ -192,6 +192,38 @@ export async function getDraft(env, token) {
   return json && json[0] ? json[0] : null;
 }
 
+/** Draft row without draft_data (the photos inside it can be megabytes). */
+export async function getDraftMeta(env, token) {
+  requireSupabase(env);
+  if (!/^[a-f0-9]{64}$/i.test(String(token || ""))) return null;
+  const { json } = await sbSelect(env, "preview_drafts", {
+    select: "id,template_id,status,expires_at,payment_pending_until,payment_order_id,payment_id,couple_slug,created_at",
+    eq: { token_hash: tokenHash(token) },
+    limit: 1,
+  });
+  return json && json[0] ? json[0] : null;
+}
+
+/**
+ * Only the photo stored for one slot ("hero", "gallery3", …), fetched with a
+ * JSON path so Supabase does not send every other photo of the draft too.
+ * Returns the stored value (a data URL) or null; undefined if not found.
+ */
+export async function getDraftPhoto(env, token, slot) {
+  requireSupabase(env);
+  if (!/^[a-f0-9]{64}$/i.test(String(token || ""))) return undefined;
+  if (!/^[A-Za-z0-9]+$/.test(String(slot || ""))) return undefined;
+  const g = /^gallery([1-6])$/.exec(slot);
+  const select = `img:draft_data->images->>${slot}` + (g ? `,gal:draft_data->gallery->>${Number(g[1]) - 1}` : "");
+  const { json } = await sbSelect(env, "preview_drafts", {
+    select,
+    eq: { token_hash: tokenHash(token) },
+    limit: 1,
+  });
+  if (!json || !json[0]) return undefined;
+  return json[0].img || json[0].gal || null;
+}
+
 export function isExpired(draft, now = Date.now()) {
   return !draft || Date.parse(draft.expires_at) <= now;
 }
@@ -280,4 +312,59 @@ export async function updatePublishedDraft(env, draft, slug, now = Date.now()) {
 export async function cleanupExpiredDrafts(env, now = new Date()) {
   requireSupabase(env);
   return sbDeleteExpiredDrafts(env, now.toISOString());
+}
+
+/** Draft row by its id (used by the Razorpay webhook, which has no token). */
+export async function getDraftById(env, id) {
+  requireSupabase(env);
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return null;
+  const { json } = await sbSelect(env, "preview_drafts", {
+    select: "id,lead_id,template_id,status,expires_at,payment_pending_until,payment_order_id,payment_id,couple_slug",
+    eq: { id },
+    limit: 1,
+  });
+  return json && json[0] ? json[0] : null;
+}
+
+/**
+ * Razorpay webhook (payment.captured / order.paid) for preview checkouts.
+ * The browser normally confirms the payment via /api/razorpay/verify; if the
+ * customer closes the tab (or their network drops) right after paying, this
+ * marks the draft paid from Razorpay's side so it is never purged as "unpaid"
+ * and the customer can reopen the preview link and finish publishing.
+ * The caller has already verified the webhook signature. Idempotent.
+ */
+export async function handlePreviewPaymentWebhook(env, evt) {
+  if (evt.event !== "payment.captured" && evt.event !== "order.paid") return { ok: true, handled: false };
+  const payment = (evt.payload && evt.payload.payment && evt.payload.payment.entity) || {};
+  const order = (evt.payload && evt.payload.order && evt.payload.order.entity) || {};
+  const orderId = String(payment.order_id || order.id || "");
+  const paymentId = String(payment.id || "");
+  if (!orderId || !paymentId) return { ok: true, handled: false };
+  const notes = payment.notes && payment.notes.product ? payment.notes : (order.notes || {});
+  if (notes.product && notes.product !== "wedding-website") return { ok: true, handled: false };
+
+  requireSupabase(env);
+  const { json } = await sbSelect(env, "preview_payment_orders", {
+    select: "order_id,draft_id,payment_id,verified_at",
+    eq: { order_id: orderId },
+    limit: 1,
+  });
+  const link = json && json[0];
+  if (!link) return { ok: true, handled: false };
+  if (link.verified_at && link.payment_id === paymentId) return { ok: true, handled: true, duplicate: true };
+
+  const amount = Number(payment.amount || order.amount_paid || 0);
+  if (amount !== websitePricePaise(env)) {
+    const error = new Error(`Webhook amount ${amount} does not match the website price.`);
+    error.status = 400;
+    throw error;
+  }
+  const draft = await getDraftById(env, link.draft_id);
+  if (!draft) return { ok: true, handled: false, missing_draft: true };
+  if (draft.payment_id && draft.payment_id === paymentId && draft.status !== "unpaid") {
+    return { ok: true, handled: true, duplicate: true };
+  }
+  await markPaymentVerified(env, draft, { order_id: orderId, payment_id: paymentId, signature: "webhook:" + evt.event });
+  return { ok: true, handled: true };
 }
