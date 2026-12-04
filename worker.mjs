@@ -28,8 +28,12 @@ import {
 } from "./worker/lib/drafts.mjs";
 import { publishPreview } from "./worker/lib/publish.mjs";
 import { externalizeImages, parseImagePath, decodeSlot, decodeDataUrl } from "./worker/lib/draft-images.mjs";
+import { formPricePaise } from "./lib/form-payment.mjs";
+import { renderBaraatPage, sampleVideoNotice } from "./worker/lib/baraat-render.mjs";
+import * as baraat from "./worker/lib/baraat.mjs";
 
 const PREVIEW_PATH = /^\/preview\/([a-f0-9]{64})\/?$/i;
+const BARAAT_PREVIEW_PATH = /^\/preview\/baraat\/([a-f0-9]{64})\/?$/i;
 const BUNDLE_RE = /^\/mirror\/framerusercontent\.com\/sites\/[^/]+\/([a-z0-9-]+)-(page|main)\.mjs$/;
 const SLUG_RE = /^\/([a-z0-9-]+)\/?$/;
 const AVAILABLE_TEMPLATES = ["ram-mandir"];
@@ -281,8 +285,8 @@ function jsDataUrl(source) {
   return "data:text/javascript;base64," + Buffer.from(source, "utf8").toString("base64");
 }
 
-function addPreviewWatermark(htmlStr) {
-  const overlay = `<style id="srw-preview-watermark-style">#srw-preview-watermark{position:fixed;inset:0;z-index:2147483647;pointer-events:none;opacity:.22;background:repeating-linear-gradient(-30deg,transparent 0 170px,#fff 171px 202px,transparent 203px 360px)}#srw-preview-watermark:after{content:"PREVIEW · PAY ₹999 TO UNLOCK";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);padding:16px 25px;border:2px solid #a83e4c;border-radius:10px;color:#a83e4c;background:#fffdf9a8;font:800 clamp(18px,3vw,32px)/1.2 Arial,sans-serif;white-space:nowrap;letter-spacing:.04em}</style><div id="srw-preview-watermark" aria-hidden="true"></div>`;
+function addPreviewWatermark(htmlStr, priceLabel = "₹999") {
+  const overlay = `<style id="srw-preview-watermark-style">#srw-preview-watermark{position:fixed;inset:0;z-index:2147483647;pointer-events:none;opacity:.22;background:repeating-linear-gradient(-30deg,transparent 0 170px,#fff 171px 202px,transparent 203px 360px)}#srw-preview-watermark:after{content:"PREVIEW · PAY ${priceLabel} TO UNLOCK";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);padding:16px 25px;border:2px solid #a83e4c;border-radius:10px;color:#a83e4c;background:#fffdf9a8;font:800 clamp(18px,3vw,32px)/1.2 Arial,sans-serif;white-space:nowrap;letter-spacing:.04em}</style><div id="srw-preview-watermark" aria-hidden="true"></div>`;
   if (/<\/body\s*>/i.test(htmlStr)) return htmlStr.replace(/<\/body\s*>/i, overlay + "</body>");
   return htmlStr + overlay;
 }
@@ -329,11 +333,12 @@ async function renderDraftPage(env, request, draft, token) {
 // ---------------------------------------------------------------------------
 // preview shell (port of lib/preview-page.js)
 // ---------------------------------------------------------------------------
-function renderPreviewShell({ token, expiresAt, paid = false, publishedUrl = "", pricePaise = 99900, templateId = "" }) {
+function renderPreviewShell({ token, expiresAt, paid = false, publishedUrl = "", pricePaise = 99900, templateId = "", kind = "ram-mandir", notice = "" }) {
+  const baraat = kind === "baraat";
   // back to the builder for this template: it restores the autosaved details
   // and updates this same preview link when "Create preview" is pressed again
   const safeTemplate = String(templateId || "").replace(/[^a-z0-9-]/gi, "").slice(0, 60);
-  const editUrl = "/create/" + (safeTemplate ? "?template=" + safeTemplate : "");
+  const editUrl = baraat ? "/templates/baraat/?continue=1" : "/create/" + (safeTemplate ? "?template=" + safeTemplate : "");
   const safePrice = Number.isInteger(pricePaise) && pricePaise > 0 ? pricePaise : 99900;
   const priceLabel = "₹" + (safePrice / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
   const safeToken = String(token || "").replace(/[^a-f0-9]/gi, "");
@@ -380,6 +385,7 @@ a.pill:hover{background:var(--ink);color:#fff}.pill[hidden]{display:none}
 .layout{flex:1 1 auto;min-height:0;position:relative}.site{display:block;width:100%;height:100%;min-height:0;border:0;background:#fff}
 .status{position:fixed;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);padding:12px 20px;border-radius:999px;background:var(--ink);color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.25);font-size:14px;display:none;max-width:calc(100% - 32px);text-align:center}
 .status.show{display:block}.status.error{background:#c62828}
+.notice{flex:0 0 auto;margin:0;padding:9px clamp(16px,3vw,32px);background:#fff3e8;color:var(--ink-soft);font-size:13px;line-height:1.4;text-align:center;border-top:1px solid var(--line)}.notice b{color:var(--brand)}
 @media(max-width:760px){
   /* two compact rows: logo + countdown, then the two actions side by side */
   .bar{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;min-height:0;padding:10px 16px 12px}
@@ -422,6 +428,7 @@ a.pill:hover{background:var(--ink);color:#fff}.pill[hidden]{display:none}
     <button class="unlock" id="unlock" type="button" ${paid ? "hidden" : ""}><span id="unlockLabel">${paid ? "Unlocked" : "Unlock for " + priceLabel}</span><span class="dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></button>
   </div>
 </header>
+${notice && !paid ? `<p class="notice" id="notice">${notice}</p>` : ""}
 <main class="layout">
   <iframe class="site" id="site" title="Watermarked wedding website preview" referrerpolicy="no-referrer"></iframe>
 </main>
@@ -462,7 +469,7 @@ a.pill:hover{background:var(--ink);color:#fff}.pill[hidden]{display:none}
     badge.textContent="Payment verified";
     if(publishedUrl){location.replace(publishedUrl);return}
   }
-  site.src="/api/draft-site?token="+encodeURIComponent(token);
+  site.src=${JSON.stringify(baraat ? "/api/baraat/site?token=" : "/api/draft-site?token=")}+encodeURIComponent(token);
   // party poppers: confetti cannons from both bottom corners + a success card
   var party=null;
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -503,7 +510,7 @@ a.pill:hover{background:var(--ink);color:#fff}.pill[hidden]{display:none}
   function showLive(url){
     var p=celebrate();p.title.textContent="Your website is live!";
     var share="https://wa.me/?text="+encodeURIComponent("Our wedding website is live! 💍 "+url);
-    p.body.innerHTML='<p class="party-text">Congratulations! Share this link with your family and guests:</p><a class="party-link" href="'+esc(url)+'">'+esc(url.replace(/^https?:\\/\\//,""))+'</a><div class="party-actions"><a class="party-open" href="'+esc(url)+'">Open my website →</a><a class="party-wa" href="'+esc(share)+'" target="_blank" rel="noopener">Share on WhatsApp</a><button type="button" class="party-copy">Copy link</button></div>';
+    p.body.innerHTML='<p class="party-text">Congratulations! Share this link with your family and guests:</p>${baraat ? '<p class="party-text">The names Ram &amp; Sita in the video will be replaced with your names within 24 hours.</p>' : ""}<a class="party-link" href="'+esc(url)+'">'+esc(url.replace(/^https?:\\/\\//,""))+'</a><div class="party-actions"><a class="party-open" href="'+esc(url)+'">Open my website →</a><a class="party-wa" href="'+esc(share)+'" target="_blank" rel="noopener">Share on WhatsApp</a><button type="button" class="party-copy">Copy link</button></div>';
     var copy=p.body.querySelector(".party-copy");
     copy.addEventListener("click",function(){
       var done=function(){copy.textContent="Copied ✓"};
@@ -514,7 +521,7 @@ a.pill:hover{background:var(--ink);color:#fff}.pill[hidden]{display:none}
   async function publishAfterPayment(payment){
     showStatus("Payment received — publishing your website…",false);
     try{
-      var r=await fetch("/api/publish-preview",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft_token:token})});
+      var r=await fetch(${JSON.stringify(baraat ? "/api/baraat/verify" : "/api/publish-preview")},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(${baraat ? "Object.assign({token:token},payment||{})" : "{draft_token:token}"})});
       var data=await r.json().catch(function(){return {}});
       if(!r.ok)throw new Error(data.error||"Payment was received, but publishing failed.");
       hideStatus();
@@ -535,7 +542,7 @@ a.pill:hover{background:var(--ink);color:#fff}.pill[hidden]{display:none}
     unlockButtons.forEach(function(button){button.disabled=true});
     showStatus("Opening secure Razorpay checkout…",false);
     try{
-      var orderResponse=await fetch("/api/razorpay/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:${safePrice},draft_token:token})});
+      var orderResponse=await fetch(${JSON.stringify(baraat ? "/api/baraat/order" : "/api/razorpay/order")},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:${safePrice},draft_token:token,token:token})});
       var order=await orderResponse.json().catch(function(){return {}});
       if(!orderResponse.ok||!order.order_id)throw new Error(order.error||"Could not start payment.");
       if(!window.Razorpay){
@@ -544,8 +551,14 @@ a.pill:hover{background:var(--ink);color:#fff}.pill[hidden]{display:none}
           script.onload=resolve;script.onerror=function(){reject(new Error("Could not load Razorpay checkout."))};document.head.appendChild(script);
         });
       }
-      var checkout=new Razorpay({key:order.key_id,amount:order.amount,currency:order.currency||"INR",name:"SitaRam Weddings",description:"Wedding website unlock · ${priceLabel}",order_id:order.order_id,theme:{color:"#c2535f"},handler:async function(result){
+      var checkout=new Razorpay({key:order.key_id,amount:order.amount,currency:order.currency||"INR",name:"SitaRam Weddings",description:${JSON.stringify(baraat ? "Baraat wedding website" : "Wedding website unlock")}+" · ${priceLabel}",order_id:order.order_id,theme:{color:"#c2535f"},handler:async function(result){
         try{
+          if(${baraat ? "true" : "false"}){
+            paid=true;removeWatermark();badge.textContent="Payment received";badge.parentNode.classList.add("ok");renderExpiry();document.getElementById("unlock").hidden=true;document.getElementById("editLink").hidden=true;var nt=document.getElementById("notice");if(nt)nt.hidden=true;
+            celebrate();
+            await publishAfterPayment({order_id:result.razorpay_order_id,payment_id:result.razorpay_payment_id,signature:result.razorpay_signature});
+            return;
+          }
           var verifiedResponse=await fetch("/api/razorpay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({order_id:result.razorpay_order_id,payment_id:result.razorpay_payment_id,signature:result.razorpay_signature,draft_token:token})});
           var verified=await verifiedResponse.json().catch(function(){return {}});
           if(!verifiedResponse.ok||!verified.ok)throw new Error(verified.error||"Payment verification failed.");
@@ -583,6 +596,8 @@ async function apiFormPayment(env, request, action) {
         log("info", "webhook.form_paid", {});
         return json(formResult);
       }
+      const baraatResult = await baraatWebhook(env, raw);
+      if (baraatResult) return json(baraatResult);
       return json(await previewWebhook(env, raw, signature));
     }
     const b = await readJson(request, 1e6);
@@ -1073,6 +1088,211 @@ async function scaledImageVariant(env, request, url) {
 // ---------------------------------------------------------------------------
 // router
 // ---------------------------------------------------------------------------
+// Baraat template — its own Supabase project (worker/lib/baraat.mjs).
+// Form -> /api/baraat/init + photo + generate -> /preview/baraat/<token>
+// (watermarked, 24 hours) -> Razorpay -> live at /<groom>-<bride>/.
+// ---------------------------------------------------------------------------
+const BARAAT_HOME = "/templates/baraat/";
+const RESERVED_SLUGS = ["create", "templates", "tpl", "couples", "admin", "engine", "api", "preview", "mirror", "landing", "assets"];
+const PUBLIC_ORIGIN = "https://sita.ramweddings.workers.dev";
+let baraatTpl = null;
+async function baraatTemplateHtml(env, origin) {
+  if (baraatTpl && baraatTpl.until > Date.now()) return baraatTpl.html;
+  const res = await env.ASSETS.fetch(new Request(new URL(BARAAT_HOME, origin)));
+  if (!res.ok) throw new Error(`Baraat template unavailable (${res.status})`);
+  const tpl = await res.text();
+  baraatTpl = { html: tpl, until: Date.now() + 10 * 60 * 1000 };
+  return tpl;
+}
+
+const priceLabelOf = (paise) => "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+function baraatError(e) {
+  const status = Number.isInteger(e && e.status) && e.status >= 400 && e.status <= 599 ? e.status : 500;
+  if (status >= 500) log("error", "baraat.error", { message: String(e && e.message || e), status });
+  const body = { error: status === 500 ? "Something went wrong — please try again." : String(e.message) };
+  if (e && e.fallback) body.fallback = true;
+  if (e && e.missing) body.missing = e.missing;
+  return json(body, status, { "Cache-Control": "no-store" });
+}
+
+// a Baraat slug must not shadow a static page, a Ram Mandir couple or a route
+async function slugTaken(env, origin, slug) {
+  if (RESERVED_SLUGS.includes(slug)) return true;
+  const file = await env.ASSETS.fetch(new Request(new URL(`/${slug}/`, origin)));
+  if (file.status !== 404) return true;
+  if (sbEnabled(env)) {
+    try { if (await getCoupleBySlug(env, slug)) return true; } catch { return true; }
+  }
+  return false;
+}
+
+const BARAAT_SITE_TTL_MS = 60 * 1000;
+const baraatSiteCache = new Map();
+const baraatRendered = new WeakMap(); // site row -> rendered page (lives as long as the cached row)
+async function baraatSiteBySlug(env, slug) {
+  const now = Date.now();
+  const hit = baraatSiteCache.get(slug);
+  if (hit && hit.until > now) return hit.site;
+  const site = await baraat.getSite(env, slug);
+  baraatSiteCache.set(slug, { site, until: now + (site ? BARAAT_SITE_TTL_MS : MISSING_TTL_MS) });
+  if (baraatSiteCache.size > 500) baraatSiteCache.delete(baraatSiteCache.keys().next().value);
+  return site;
+}
+
+function renderBaraatSite(tpl, site, origin) {
+  const photos = baraat.sitePhotoUrls(site.photos);
+  const media = site.hero_video_url ? {
+    hero: site.hero_video_url,
+    hero720: site.hero_video_720_url || site.hero_video_url,
+    poster: site.hero_poster_url || photos.groom[0],
+    og: site.hero_poster_url || photos.groom[0],
+  } : null;
+  return renderBaraatPage(tpl, baraat.renderConfig(site.details, photos, {
+    media,
+    pageUrl: `${origin}/${site.slug}/`,
+    homeHref: `/${site.slug}/`,
+  }));
+}
+
+function baraatGonePage(title, message) {
+  return html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${title}</title><main style="font:16px system-ui;max-width:560px;margin:12vh auto;padding:24px;text-align:center"><h1>${title}</h1><p>${message}</p><a href="${BARAAT_HOME}">Back to the Baraat template</a></main>`, 410, { "Cache-Control": "no-store" });
+}
+
+async function baraatPreviewShell(env, request, token) {
+  const gone = () => baraatGonePage("This preview has expired", "Unpaid previews are removed after 24 hours. Fill the form again to make a new one.");
+  if (!baraat.baraatEnabled(env)) return gone();
+  try {
+    const draft = await baraat.getDraft(env, token);
+    if (!draft || draft.status === "draft") return gone();
+    if (draft.status === "published" && draft.site_slug) {
+      return new Response(null, { status: 302, headers: { Location: `/${encodeURIComponent(draft.site_slug)}/`, "Cache-Control": "no-store" } });
+    }
+    if (draft.status === "unpaid" && baraat.isExpired(draft)) {
+      if (!baraat.paymentWindowOpen(draft)) {
+        try { await baraat.purgeDraft(env, draft); } catch { /* the cron retries */ }
+      }
+      return gone();
+    }
+    return html(renderPreviewShell({
+      token,
+      expiresAt: draft.expires_at,
+      paid: draft.status === "paid",
+      pricePaise: formPricePaise(env),
+      kind: "baraat",
+      notice: sampleVideoNotice(),
+    }), 200, { "X-Robots-Tag": "noindex, nofollow, noarchive", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" });
+  } catch (e) {
+    log("error", "baraat.preview_failed", { message: String(e && e.message || e) });
+    return text("Could not load this preview right now. Please refresh in a moment.", 503, { "Cache-Control": "no-store" });
+  }
+}
+
+async function apiBaraatSite(env, request, token) {
+  try {
+    const draft = await baraat.getDraft(env, token);
+    if (!draft) return text("Preview expired.", 410);
+    if (draft.status === "published" && draft.site_slug) {
+      return new Response(null, { status: 302, headers: { Location: `/${encodeURIComponent(draft.site_slug)}/`, "Cache-Control": "no-store" } });
+    }
+    if (!["draft", "unpaid", "paid"].includes(draft.status)) return text("Preview unavailable.", 410);
+    if (draft.status !== "paid" && baraat.isExpired(draft) && !baraat.paymentWindowOpen(draft)) return text("Preview expired.", 410);
+    const origin = originOf(request);
+    let out = renderBaraatPage(await baraatTemplateHtml(env, origin), baraat.renderConfig(
+      draft.details,
+      baraat.draftPhotoUrls(draft, origin, token),
+      { media: null, pageUrl: `${origin}${BARAAT_HOME}`, homeHref: "#" },
+    ));
+    out = out.replace(/<head[^>]*>/i, (h) => h + '<meta name="robots" content="noindex,nofollow,noarchive">');
+    if (draft.status !== "paid") out = addPreviewWatermark(out, priceLabelOf(formPricePaise(env)));
+    return html(out, 200, { "X-Robots-Tag": "noindex, nofollow, noarchive", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" });
+  } catch (e) {
+    log("error", "baraat.render_failed", { message: String(e && e.message || e) });
+    return text("Could not render this preview right now.", (e && e.status) === 503 ? 503 : 500, { "Cache-Control": "no-store" });
+  }
+}
+
+async function apiBaraatPhoto(env, token, slot) {
+  const none = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (!baraat.isToken(token) || !baraat.PHOTO_SLOTS.includes(slot)) return none();
+  try {
+    const draft = await baraat.getDraft(env, token);
+    if (!draft || !(draft.photos || {})[slot] || !["draft", "unpaid", "paid"].includes(draft.status)) return none();
+    const res = await baraat.getObject(env, "baraat-drafts", `${draft.id}/${slot}`);
+    if (!res) return none();
+    return new Response(res.body, { status: 200, headers: {
+      "Content-Type": res.headers.get("Content-Type") || "image/jpeg",
+      "Cache-Control": "private, max-age=86400, immutable",
+      "X-Robots-Tag": "noindex",
+    } });
+  } catch {
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+async function apiBaraat(env, request, url, sub, rest) {
+  const origin = originOf(request);
+  try {
+    if (request.method === "GET" && sub === "site") return await apiBaraatSite(env, request, url.searchParams.get("token") || "");
+    if (request.method === "GET" && sub === "photo") return await apiBaraatPhoto(env, rest[2] || "", rest[3] || "");
+    if (request.method !== "POST") return json({ error: "no such api route" }, 404);
+    if (!baraat.baraatEnabled(env)) return json({ error: "Baraat storage is not configured yet.", fallback: true }, 503, { "Cache-Control": "no-store" });
+    if (sub === "init") {
+      const out = await baraat.initDraft(env, await readJson(request, 2e5));
+      return json(out, 200, { "Cache-Control": "no-store" });
+    }
+    if (sub === "photo") {
+      const len = Number(request.headers.get("Content-Length") || 0);
+      if (len > baraat.MAX_PHOTO_BYTES) return json({ error: "Each photo must be under 5 MB." }, 413);
+      const bytes = await request.arrayBuffer();
+      const out = await baraat.uploadPhoto(env, url.searchParams.get("token") || "", url.searchParams.get("slot") || "", bytes);
+      return json({ ok: true, ...out }, 200, { "Cache-Control": "no-store" });
+    }
+    const body = await readJson(request, 1e5);
+    const token = String(body.token || "");
+    if (sub === "generate") {
+      const out = await baraat.generatePreview(env, token, body.slots);
+      log("info", "baraat.preview_created", {});
+      return json({ ok: true, preview_url: `${origin}/preview/baraat/${token}`, expires_at: out.expires_at }, 200, { "Cache-Control": "no-store" });
+    }
+    if (sub === "order") {
+      if (!rzpAuthOk(env)) return json({ error: "Payments are not configured yet." }, 503);
+      const out = await baraat.createOrder(env, token);
+      log("info", "baraat.order_created", { order_id: out.order_id, reused: !!out.reused });
+      return json(out, 200, { "Cache-Control": "no-store" });
+    }
+    if (sub === "verify") {
+      const { slug } = await baraat.verifyAndPublish(env, body, (s) => slugTaken(env, origin, s));
+      baraatSiteCache.delete(slug);
+      log("info", "baraat.published", { slug });
+      return json({ ok: true, slug, url: `${origin}/${encodeURIComponent(slug)}/` }, 200, { "Cache-Control": "no-store" });
+    }
+    return json({ error: "no such api route" }, 404);
+  } catch (e) {
+    return baraatError(e);
+  }
+}
+
+// Razorpay webhook part for Baraat orders (signature already verified).
+// Returns null when the event is not a Baraat order.
+async function baraatWebhook(env, raw) {
+  let evt = {};
+  try { evt = JSON.parse(raw); } catch { return null; }
+  try {
+    const out = await baraat.handleBaraatWebhook(env, evt, (s) => slugTaken(env, PUBLIC_ORIGIN, s));
+    if (!out.handled) return null;
+    if (out.slug) baraatSiteCache.delete(out.slug);
+    log(out.missing_draft ? "error" : "info", "webhook.baraat", { event: evt.event, ...out });
+    return { ok: true, ...out };
+  } catch (e) {
+    const transient = (e && e.status) === 503;
+    log("error", "webhook.baraat_failed", { event: evt.event, message: String(e && e.message || e), transient });
+    if (transient) throw e;
+    return { ok: true, handled: false, needs_review: true };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // GET /api/health — liveness for uptime monitors / deploy checks.
 // GET /api/health?deep=1 also checks that Supabase answers (rate limited).
 // Reports only whether things are configured, never their values.
@@ -1085,6 +1305,7 @@ async function apiHealth(env, request, deep) {
       supabase: sbEnabled(env),
       razorpay: rzpAuthOk(env),
       razorpay_webhook: !!env.RZP_WEBHOOK_SECRET,
+      baraat_supabase: baraat.baraatEnabled(env),
       rate_limit_binding: !!(env.RL_WRITE && typeof env.RL_WRITE.limit === "function"),
     },
   };
@@ -1094,6 +1315,9 @@ async function apiHealth(env, request, deep) {
       body.supabase = sbEnabled(env) ? await sbPing(env) : { ok: false, status: 0, ms: 0 };
     } catch (e) {
       body.supabase = { ok: false, error: String(e && e.message || e) };
+    }
+    if (baraat.baraatEnabled(env)) {
+      try { body.baraat_supabase = await baraat.baraatPing(env); } catch (e) { body.baraat_supabase = { ok: false, error: String(e && e.message || e) }; }
     }
     body.ok = !!body.supabase.ok;
   }
@@ -1109,6 +1333,8 @@ function postBucket(route, sub) {
   if (route === "public-website") return "public-website";
   if (route === "form-payment" && sub === "order") return "form-order";
   if (route === "form-payment" && sub === "verify") return "form-verify";
+  if (route === "baraat" && ["init", "generate", "order", "verify"].includes(sub)) return "baraat-" + sub;
+  if (route === "baraat" && sub === "photo") return "baraat-photo";
   return null; // webhooks come from Razorpay and are signature-checked instead
 }
 
@@ -1137,6 +1363,7 @@ async function handleApi(request, env, url, p) {
     if (route === "draft-site" && request.method === "GET") return await apiDraftSite(env, request, url.searchParams.get("token") || "");
     if (route === "publish-preview" && request.method === "POST") return await apiPublishPreview(env, request);
     if (route === "public-website" && request.method === "POST") return await apiPublicWebsite(env, request);
+    if (route === "baraat") return await apiBaraat(env, request, url, rest[1] || "", rest);
     return json({ error: "no such api route" }, 404);
   } catch (e) {
     log("error", "api.unhandled", { route, message: String(e && e.message || e) });
@@ -1158,6 +1385,13 @@ function withSecurityHeaders(res) {
 }
 
 export default {
+  // cron (wrangler.jsonc "triggers"): erase unpaid Baraat previews after 24 hours
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(baraat.purgeExpired(env).then(
+      (out) => log("info", "cron.baraat_purge", out),
+      (e) => log("error", "cron.baraat_purge_failed", { message: String(e && e.message || e) }),
+    ));
+  },
   async fetch(request, env, ctx) {
     try {
       return withSecurityHeaders(await route(request, env, ctx));
@@ -1174,6 +1408,9 @@ async function route(request, env, ctx) {
 
     // API — always handled by the worker (no external origin anymore)
     if (p === "/api" || p.startsWith("/api/")) return handleApi(request, env, url, p);
+
+    const baraatPreview = BARAAT_PREVIEW_PATH.exec(p);
+    if (baraatPreview) return baraatPreviewShell(env, request, baraatPreview[1].toLowerCase());
 
     const previewMatch = PREVIEW_PATH.exec(p);
     if (previewMatch) return previewShell(env, request, previewMatch[1]);
@@ -1244,6 +1481,20 @@ async function route(request, env, ctx) {
           }
         } catch (e) {
           log("error", "couple.render_failed", { slug, message: String(e && e.message || e) });
+          return text("Could not render this page right now. Please refresh in a moment.", 503, { "Cache-Control": "no-store", "Retry-After": "5" });
+        }
+        // paid Baraat websites (their own Supabase project)
+        try {
+          const site = await baraatSiteBySlug(env, slug);
+          if (site) {
+            let out = baraatRendered.get(site);
+            if (!out) { out = renderBaraatSite(await baraatTemplateHtml(env, url.origin), site, url.origin); baraatRendered.set(site, out); }
+            const etag = '"b-' + bodyHash(out) + '"';
+            if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-cache" } });
+            return html(out, 200, { ETag: etag, "Cache-Control": "no-cache" });
+          }
+        } catch (e) {
+          log("error", "baraat.site_failed", { slug, message: String(e && e.message || e) });
           return text("Could not render this page right now. Please refresh in a moment.", 503, { "Cache-Control": "no-store", "Retry-After": "5" });
         }
       }

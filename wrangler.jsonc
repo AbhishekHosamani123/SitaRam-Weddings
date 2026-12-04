@@ -22,5 +22,8 @@
   ],
   // Workers Logs: structured JSON logs from worker.mjs (log()) are searchable
   // in the dashboard. Included in the Workers Free plan's daily quota.
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // every 30 minutes: erase unpaid Baraat previews older than 24 hours (photos
+  // + draft); the couple's name and WhatsApp number stay in baraat_leads
+  "triggers": { "crons": ["*/30 * * * *"] }
 }

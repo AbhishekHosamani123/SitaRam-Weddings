@@ -2718,7 +2718,11 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
           <div class="form-section-head"><span>02</span><span>The big day</span></div>
           <div class="form-grid two">
             <label class="form-field"><span class="form-label">Wedding date</span><input class="form-input" type="date" name="weddingDate" required/></label>
-            <label class="form-field"><span class="form-label">Venue link</span><input class="form-input" type="url" name="venueLink" placeholder="Paste the Google Maps link" required/></label>
+            <label class="form-field"><span class="form-label">Venue name</span><input class="form-input" type="text" name="venueName" placeholder="e.g. Sayaji, Kolhapur" maxlength="120" required/></label>
+          </div>
+          <div class="form-grid two form-wa">
+            <label class="form-field"><span class="form-label">Venue address</span><input class="form-input" type="text" name="venueAddress" placeholder="Area, city" maxlength="220"/></label>
+            <label class="form-field"><span class="form-label">Venue link <span class="form-optional">(optional)</span></span><input class="form-input" type="url" name="venueLink" placeholder="Paste the Google Maps link"/></label>
           </div>
         </div>
         <div class="form-section">
@@ -2756,13 +2760,32 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
             </div>
           </div>
         </div>
+        <div class="form-section">
+          <div class="form-section-head"><span>04</span><span>A bit about you <span class="form-optional">(optional)</span></span></div>
+          <div class="form-grid">
+            <label class="form-field"><span class="form-label">Your story in a few lines</span><textarea class="form-input form-textarea" name="about" rows="3" maxlength="600" placeholder="How you met, what you love doing together…"></textarea></label>
+          </div>
+          <div class="form-grid three form-wa">
+            <label class="form-field"><span class="form-label">Tag 1</span><input class="form-input" type="text" name="tag1" placeholder="Hopeless romantics" maxlength="28"/></label>
+            <label class="form-field"><span class="form-label">Tag 2</span><input class="form-input" type="text" name="tag2" placeholder="Chai over coffee" maxlength="28"/></label>
+            <label class="form-field"><span class="form-label">Tag 3</span><input class="form-input" type="text" name="tag3" placeholder="Allergic to ordinary" maxlength="28"/></label>
+          </div>
+        </div>
         <div class="form-actions">
-          <button type="submit" class="form-submit">Send your story</button>
-          <span class="form-note">We&rsquo;ll reply within 48 hours.</span>
+          <button type="submit" class="form-submit">Generate my preview</button>
+          <span class="form-note">Free preview &middot; pay only if you love it.</span>
         </div>
         <div class="form-status" role="status" aria-live="polite"></div>
       </form>
       <div class="form-success" hidden>
+        <div class="preview-step" hidden>
+          <div class="form-success-big">your preview is ready!</div>
+          <p class="form-success-text">We&rsquo;ve built your Baraat website. Open the private preview link to see it &mdash; it works for 24 hours. Love it? Unlock it from the preview page and it goes live for your guests.</p>
+          <a class="form-submit preview-open" href="#">Open my preview &rarr;</a>
+          <p class="pay-note preview-video-note">The names Ram &amp; Sita in the video will be replaced with your names within 24 hours.</p>
+          <p class="pay-note">Unpaid previews and photos are deleted after 24 hours.</p>
+          <button class="pay-later preview-edit" type="button">Edit my details</button>
+        </div>
         <div class="pay-step">
           <div class="form-success-big">almost there!</div>
           <p class="form-success-text">Your details are saved. Pay once and we&rsquo;ll build your Baraat website and send it to you on WhatsApp.</p>
@@ -2878,6 +2901,13 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
   .form-input:focus { border-bottom-color: var(--brand-secondary); }
   .form-input.is-invalid { border-bottom-color: #2b0f00; }
   .form-input[type="date"] { color-scheme: dark; }
+  .form-textarea { resize: vertical; min-height: 4.2em; line-height: 1.35; font-size: 1.2em; }
+  .form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+  .form-optional { opacity: 0.6; text-transform: none; letter-spacing: 0; }
+  .preview-step { display: flex; flex-direction: column; align-items: flex-start; gap: 1em; }
+  .preview-step[hidden] { display: none !important; }
+  .preview-open { text-decoration: none; display: inline-flex; align-items: center; }
+  .preview-video-note { max-width: 32em; }
   .uploader {
     border: 1px solid rgba(248, 238, 232, 0.28);
     border-radius: 1.1em;
@@ -3011,6 +3041,7 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
   .form-status.is-error { color: #2b0f00; }
   .form-submit[disabled] { opacity: 0.55; cursor: default; transform: none; }
   .form-success { display: flex; flex-direction: column; gap: 1em; padding-top: 2em; }
+  .form-success[hidden] { display: none !important; }
   .form-success-big {
     color: var(--brand-secondary);
     font-family: var(--font-primary);
@@ -3066,7 +3097,7 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
     .form-content .form-left .contact-heading { font-size: 3.2em; }
     .form-content .form-left .contact-para { font-size: 1.8em; }
     .form-right { width: 100%; height: auto; flex: 1; min-height: 0; padding-bottom: 1.5em; }
-    .form-grid.two { grid-template-columns: 1fr; }
+    .form-grid.two, .form-grid.three { grid-template-columns: 1fr; }
   }
   @media (max-width: 479px) {
     .uploader-grid.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3238,7 +3269,7 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
             const img = tile.querySelector("img");
             const file = uploads[kind][i];
             if (file) {
-              img.src = URL.createObjectURL(file);
+              img.src = file.remote ? file.url : URL.createObjectURL(file);
               tile.classList.add("has-photo");
             } else {
               img.removeAttribute("src");
@@ -3247,6 +3278,7 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
           });
         };
 
+        up.addEventListener("srw-render", render);
         tiles.forEach((tile) => {
           tile.addEventListener("click", (e) => {
             if (e.target.closest(".upload-tile-remove")) {
@@ -3605,24 +3637,168 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
         return json;
       }
 
+      // ---- Baraat preview flow: details + photos -> our server (Supabase) ----
+      // init -> one upload per photo -> generate -> private preview link (24 h).
+      // If the server has no storage configured yet it answers 503 {fallback:true}
+      // and the form falls back to the Google Sheet + pay-now flow below.
+      const DRAFT_KEY = "srw-baraat-draft-v1";
+      const SLOT_KINDS = ["groom", "bride", "frames"];
+      const previewStep = page.querySelector(".preview-step");
+      const previewOpen = page.querySelector(".preview-open");
+      const previewEdit = page.querySelector(".preview-edit");
+      const FIELD_NAMES = ["groomName", "brideName", "whatsapp", "weddingDate", "venueName", "venueAddress", "venueLink", "about", "tag1", "tag2", "tag3"];
+
+      const loadDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (_) { return null; } };
+      const saveDraft = (d) => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {} };
+
+      function compressBlob(file) {
+        return new Promise((resolve) => {
+          if (!/^image\//.test(file.type || "")) return resolve(null);
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const scale = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+              canvas.toBlob((blob) => { URL.revokeObjectURL(url); resolve(blob || null); }, "image/jpeg", JPEG_QUALITY);
+            } catch (_) { URL.revokeObjectURL(url); resolve(null); }
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+          img.src = url;
+        });
+      }
+
+      async function baraatApi(path, body, raw) {
+        const res = await fetch("/api/baraat/" + path, raw ? { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: body } : {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) { const err = new Error(json.error || "HTTP " + res.status); err.status = res.status; err.fallback = !!json.fallback; throw err; }
+        return json;
+      }
+
+      function showPreviewReady(url) {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Generate my preview"; }
+        setStatus("");
+        form.style.display = "none";
+        page.querySelector(".pay-step").hidden = true;
+        page.querySelector(".pay-done").hidden = true;
+        previewStep.hidden = false;
+        previewOpen.href = url;
+        success.hidden = false;
+        gsap.fromTo(success, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "back.out(1.4)" });
+        setTimeout(() => previewOpen.focus(), 400);
+      }
+
+      if (previewEdit) previewEdit.addEventListener("click", () => {
+        success.hidden = true;
+        previewStep.hidden = true;
+        form.style.display = "";
+      });
+
+      // "Continue editing" from the preview page: refill the form, keep the photos
+      function restoreDraft() {
+        const d = loadDraft();
+        if (!d || !d.fields) return false;
+        FIELD_NAMES.forEach((n) => { const el = form.querySelector('[name="' + n + '"]'); if (el && d.fields[n] != null) el.value = d.fields[n]; });
+        if (d.token && d.photos) {
+          SLOT_KINDS.forEach((kind) => {
+            uploads[kind] = [];
+            for (let i = 1; i <= (kind === "frames" ? 10 : 2); i++) {
+              const ver = d.photos[kind + "-" + i];
+              if (ver) uploads[kind].push({ remote: true, slot: kind + "-" + i, url: "/api/baraat/photo/" + d.token + "/" + kind + "-" + i + "?v=" + ver });
+            }
+          });
+          page.querySelectorAll(".uploader").forEach((up) => up.dispatchEvent(new Event("srw-render")));
+        }
+        return true;
+      }
+      if (/[?&]continue=1\b/.test(location.search)) {
+        restoreDraft();
+        openPage(true);
+        history.replaceState(null, "", location.pathname);
+      }
+
+      async function sendToBaraat(fields, files) {
+        const prev = loadDraft();
+        const init = await baraatApi("init", {
+          token: prev && prev.token ? prev.token : "",
+          details: {
+            groom: fields.groomName, bride: fields.brideName, whatsapp: fields.whatsapp, date: fields.weddingDate,
+            venueName: fields.venueName, venueAddress: fields.venueAddress, venueLink: fields.venueLink,
+            about: fields.about, tags: [fields.tag1, fields.tag2, fields.tag3],
+          },
+        });
+        const sameDraft = !!(prev && prev.token === init.token);
+        const photos = Object.assign({}, init.photos || {});
+        saveDraft({ token: init.token, fields: fields, photos: sameDraft ? photos : {} });
+
+        // which file goes to which slot; a photo already on the server in the
+        // same slot is kept, a moved one is re-sent from its preview copy
+        const jobs = [];
+        const keep = [];
+        SLOT_KINDS.forEach((kind) => {
+          files[kind].forEach((file, i) => {
+            const slot = kind + "-" + (i + 1);
+            if (file && file.remote && file.slot === slot && sameDraft && photos[slot]) keep.push(slot);
+            else jobs.push({ slot: slot, file: file });
+          });
+        });
+        let done = 0;
+        const total = jobs.length;
+        setStatus(total ? "Uploading photos… 0 / " + total : "Building your preview…");
+        const queue = jobs.slice();
+        const sent = [];
+        async function worker() {
+          while (queue.length) {
+            const job = queue.shift();
+            let blob = null;
+            if (job.file.remote) {
+              try { const r = await fetch(job.file.url); if (r.ok) blob = await r.blob(); } catch (_) {}
+            } else {
+              blob = await compressBlob(job.file);
+            }
+            if (blob) {
+              let out = null;
+              for (let attempt = 0; attempt < 2 && !out; attempt++) {
+                try { out = await baraatApi("photo?token=" + init.token + "&slot=" + job.slot, blob, true); }
+                catch (err) { if (attempt || err.status === 400 || err.status === 410 || err.status === 413) throw err; }
+              }
+              photos[job.slot] = out.ver;
+              sent.push(job.slot);
+            }
+            done++;
+            setStatus("Uploading photos… " + done + " / " + total);
+          }
+        }
+        await Promise.all([worker(), worker(), worker()]);
+        const slots = keep.concat(sent);
+        setStatus("Building your preview…");
+        const gen = await baraatApi("generate", { token: init.token, slots: slots });
+        const kept = {};
+        slots.forEach((s) => { kept[s] = photos[s]; });
+        saveDraft({ token: init.token, fields: fields, photos: kept, preview: gen.preview_url });
+        return gen.preview_url;
+      }
+
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
 
         const data = new FormData(form);
-        const groom = String(data.get("groomName") || "").trim();
-        const bride = String(data.get("brideName") || "").trim();
-        const date = String(data.get("weddingDate") || "").trim();
-        const venue = String(data.get("venueLink") || "").trim();
-        const whatsapp = String(data.get("whatsapp") || "").trim();
+        const fields = {};
+        FIELD_NAMES.forEach((n) => { fields[n] = String(data.get(n) || "").trim(); });
         // at least a 10-digit number: we contact the couple and send the site on WhatsApp
-        const waOk = whatsapp.replace(/\D/g, "").length >= 10;
+        const waOk = fields.whatsapp.replace(/\D/g, "").length >= 10;
 
         const required = [
-          ["groomName", groom],
-          ["brideName", bride],
-          ["whatsapp", waOk ? whatsapp : ""],
-          ["weddingDate", date],
-          ["venueLink", venue],
+          ["groomName", fields.groomName],
+          ["brideName", fields.brideName],
+          ["whatsapp", waOk ? fields.whatsapp : ""],
+          ["weddingDate", fields.weddingDate],
+          ["venueName", fields.venueName],
         ];
         const missing = required.filter((r) => !r[1]);
         if (missing.length) {
@@ -3634,6 +3810,10 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
           if (first) first.focus();
           return;
         }
+        if (!uploads.groom.length || !uploads.bride.length) {
+          setStatus("Please add at least one photo of the groom and one of the bride.", true);
+          return;
+        }
 
         const files = {
           groom: uploads.groom.slice(),
@@ -3641,13 +3821,36 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
           frames: uploads.frames.slice(),
         };
 
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Generating…";
+        }
+        setStatus("Saving your details…");
+
+        try {
+          const url = await sendToBaraat(fields, files);
+          showPreviewReady(url);
+          return;
+        } catch (err) {
+          if (!err.fallback) {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Generate my preview"; }
+            setStatus(err.status && err.status < 500 ? err.message : "Something went wrong — please check your connection and try again.", true);
+            return;
+          }
+        }
+        // ---- fallback: Google Sheet + pay now (server storage not configured) ----
+        ["groom", "bride", "frames"].forEach((k) => { files[k] = files[k].filter((f) => f && !f.remote); });
+        const groom = fields.groomName, bride = fields.brideName, whatsapp = fields.whatsapp, date = fields.weddingDate;
+        const venue = fields.venueLink || [fields.venueName, fields.venueAddress].filter(Boolean).join(", ");
+
         const finish = () => {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = "Send your story";
+            submitBtn.textContent = "Generate my preview";
           }
           setStatus("");
           form.style.display = "none";
+          previewStep.hidden = true;
           page.querySelector(".pay-step").hidden = false;
           page.querySelector(".pay-done").hidden = true;
           if (payBtn) { payBtn.hidden = false; payBtn.disabled = false; }
@@ -3657,10 +3860,6 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
           gsap.fromTo(success, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "back.out(1.4)" });
         };
 
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = "Sending…";
-        }
         setStatus("Preparing your story…");
         preloadCheckout();
 
@@ -3704,7 +3903,7 @@ html.srw-arrive-form::after{content:"";position:fixed;inset:0;background:#ff5400
         } catch (err) {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = "Send your story";
+            submitBtn.textContent = "Generate my preview";
           }
           setStatus("Something went wrong — please check your connection and try again.", true);
         }
