@@ -11,7 +11,7 @@
  *   public/<slug>/photos/   groom-1/2, bride-1/2, frames-1..10 (.webp)
  *   public/<slug>/media/    hero.mp4, hero-720.mp4, hero-poster.jpg, og.jpg
  *                           (hero video with their names on the signs:
- *                            wedding tamplate 2/video-rebrand/rename_signs.py)
+ *                            tools/rename_signs.py)
  *
  * The template's shared CSS/JS/fonts are loaded from /templates/baraat/assets/,
  * so the couple's folder holds only their own photos and video. The worker
