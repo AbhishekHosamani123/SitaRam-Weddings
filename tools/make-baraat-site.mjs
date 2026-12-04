@@ -10,6 +10,7 @@
  * Put the couple's files next to it first:
  *   public/<slug>/photos/   groom-1/2, bride-1/2, frames-1..10 (.webp)
  *   public/<slug>/media/    hero.mp4, hero-720.mp4, hero-poster.jpg, og.jpg
+ *                           (or hero-v2.mp4 ... when "mediaVersion": 2)
  *                           (hero video with their names on the signs:
  *                            tools/rename_signs.py)
  *
@@ -56,10 +57,14 @@ const prettyDate = `${D} ${monthLong} ${Y}`;
 const title = `${couple} | ${prettyDate}`;
 const desc = `${groom} and ${bride} are getting married on ${weekday}, ${prettyDate} at ${cfg.venue.name}. Join us for the celebration!`;
 const photo = (f) => `${base}photos/${f}`;
+// bump "mediaVersion" in the JSON when the video / poster are re-made, so browsers
+// and the CDN fetch the new files instead of a cached copy
+const mv = cfg.mediaVersion ? `-v${cfg.mediaVersion}` : "";
+const MEDIA = { hero: `hero${mv}.mp4`, hero720: `hero-720${mv}.mp4`, poster: `hero-poster${mv}.jpg`, og: `og${mv}.jpg` };
 for (const f of [...cfg.photos.groom, ...cfg.photos.bride, ...cfg.photos.frames]) {
   if (!fs.existsSync(path.join(outDir, "photos", f))) throw new Error("missing photo " + f);
 }
-for (const f of ["hero.mp4", "hero-720.mp4", "hero-poster.jpg", "og.jpg"]) {
+for (const f of Object.values(MEDIA)) {
   if (!fs.existsSync(path.join(outDir, "media", f))) throw new Error("missing media/" + f);
 }
 
@@ -85,15 +90,15 @@ sub("<title>Baraat | SitaRam Weddings template demo</title>", `<title>${esc(titl
 sub(/content="Baraat \| SitaRam Weddings template demo"/g, `content="${esc(title)}"`);
 sub(/content="A playful illustrated wedding invitation website by SitaRam Weddings\."/g, `content="${esc(desc)}"`);
 sub(`content="${SITE}/templates/baraat/"`, `content="${url}"`, 1);
-sub(/content="https:\/\/sita\.ramweddings\.workers\.dev\/og-image\.jpg"/g, `content="${url}media/og.jpg"`);
+sub(/content="https:\/\/sita\.ramweddings\.workers\.dev\/og-image\.jpg"/g, `content="${url}media/${MEDIA.og}"`);
 sub(/<meta property="og:image:alt" content="[^"]*"/, `<meta property="og:image:alt" content="${esc(couple)} — wedding invitation"`, 1);
 
 // ---------- shared template assets come from the template folder ----------
 // (the couple's own hero video / poster are swapped in below)
 sub(/(["( ])assets\//g, (_, p) => `${p}/templates/baraat/assets/`);
-sub(/\/templates\/baraat\/assets\/media\/hero-poster-sitaram\.jpg/g, `${base}media/hero-poster.jpg`);
-sub("/templates/baraat/assets/media/wedding-hero-sitaram-720.mp4", `${base}media/hero-720.mp4`, 1);
-sub(/\/templates\/baraat\/assets\/media\/wedding-hero-sitaram\.mp4/g, `${base}media/hero.mp4`);
+sub(/\/templates\/baraat\/assets\/media\/hero-poster-sitaram\.jpg/g, `${base}media/${MEDIA.poster}`);
+sub("/templates/baraat/assets/media/wedding-hero-sitaram-720.mp4", `${base}media/${MEDIA.hero720}`, 1);
+sub(/\/templates\/baraat\/assets\/media\/wedding-hero-sitaram\.mp4/g, `${base}media/${MEDIA.hero}`);
 // the logo links home to the couple's page, not the template folder
 sub('href="./" aria-current="page" class="navbar-logo', `href="${base}" aria-current="page" class="navbar-logo`, 1);
 
