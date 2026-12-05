@@ -76,8 +76,20 @@
       if (firstSound) { firstSound = false; player.seekTo(0, true); }
       player.playVideo();
     } catch (e) { /* player not usable */ }
-    audible = true;
-    render();
+    confirmSound(700);
+  }
+
+  // Sound counts as on only once the player really plays unmuted; until then
+  // every further tap tries again.
+  function confirmSound(delay) {
+    setTimeout(function () {
+      if (failed || !wantSound || userMuted) return;
+      var ok = false;
+      try { var st = player.getPlayerState(); ok = (st === 1 || st === 3) && !player.isMuted(); } catch (e) { /* ignore */ }
+      audible = ok;
+      if (ok) unbind(); else bind();
+      render();
+    }, delay);
   }
 
   function soundOff() {
@@ -87,11 +99,13 @@
     render();
   }
 
-  var GESTURES = ["pointerdown", "touchend", "click", "keydown"];
+  var GESTURES = ["pointerdown", "pointerup", "mousedown", "touchend", "click", "keydown"];
   function onGesture(e) {
     if (btn && e && btn.contains(e.target)) return; // the button handles itself
-    unbind();
-    if (!userMuted && !failed) soundOn();
+    if (userMuted || failed || audible) return unbind();
+    wantSound = true;
+    if (!btn) setup(); // tapped before the page finished loading: start now
+    else soundOn();
   }
   function bind() { GESTURES.forEach(function (t) { window.addEventListener(t, onGesture, { capture: true, passive: true }); }); }
   function unbind() { GESTURES.forEach(function (t) { window.removeEventListener(t, onGesture, { capture: true }); }); }
@@ -183,6 +197,7 @@
   }
 
   function setup() {
+    if (btn) return;
     css();
     btn = document.createElement("button");
     btn.type = "button";
@@ -209,9 +224,11 @@
       } catch (e) { /* ignore */ }
     });
 
-    if (!userMuted) bind();
     loadApi();
   }
+
+  // listen for the first tap right away, even while the page is loading
+  if (!userMuted) bind();
 
   // Start after the page has loaded, or 4 s after the HTML is ready if images
   // are still trickling in on a slow connection — whichever comes first.
