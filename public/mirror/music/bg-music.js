@@ -127,9 +127,9 @@
           ready = true;
           try { player.getIframe().setAttribute("tabindex", "-1"); player.getIframe().title = "Background music"; } catch (e) { /* ignore */ }
           btn.classList.add("on");
-          if (userMuted) { try { player.pauseVideo(); } catch (e) { /* ignore */ } }
-          else { try { player.mute(); player.playVideo(); } catch (e) { /* ignore */ } }
-          if (wantSound) soundOn();
+          if (userMuted) { try { player.pauseVideo(); } catch (e) { /* ignore */ } return; }
+          if (wantSound) return soundOn();
+          tryWithSound();
         },
         onStateChange: function (ev) {
           if (ev.data === 0) { try { player.seekTo(0, true); player.playVideo(); } catch (e) { /* ignore */ } }
@@ -140,6 +140,32 @@
         onError: giveUp
       }
     });
+  }
+
+  // Start with sound straight away. Browsers allow that only for some visitors
+  // (e.g. someone who has already interacted with the site); when it is
+  // refused the player is left paused or muted, so fall back to playing muted
+  // and switch the sound on at the first tap.
+  function tryWithSound() {
+    try {
+      player.unMute();
+      player.setVolume(VOLUME);
+      player.playVideo();
+    } catch (e) { /* ignore */ }
+    setTimeout(function () {
+      if (failed || wantSound || userMuted) return;
+      var ok = false;
+      try { var st = player.getPlayerState(); ok = (st === 1 || st === 3) && !player.isMuted(); } catch (e) { /* ignore */ }
+      if (ok) {
+        firstSound = false;
+        wantSound = true;
+        audible = true;
+        unbind();
+        render();
+      } else {
+        try { player.mute(); player.playVideo(); } catch (e) { /* ignore */ }
+      }
+    }, 1500);
   }
 
   function loadApi() {
