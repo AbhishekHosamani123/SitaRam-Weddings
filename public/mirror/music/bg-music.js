@@ -1,37 +1,40 @@
 /*
- * Background music for the wedding templates (Ram Mandir + Baraat).
+ * Background music for the wedding templates (Ram Mandir + Baraat), played
+ * through the official YouTube embed — no audio file is hosted on this site.
  *
  * Include once, just before </body>:
- *   <script src="/mirror/music/bg-music.js" data-src="/mirror/music/wedding-song.m4a?v=1" defer></script>
+ *   <script src="/mirror/music/bg-music.js?v=2" data-youtube="VIDEO_ID" defer></script>
  *
- * Built so the page never waits for the song:
- *   - nothing is downloaded until the page has finished loading (then idle);
- *   - the song streams, so it starts after the first few seconds arrive,
- *     even on a slow connection;
- *   - browsers block sound until the visitor interacts, so playback is tried
- *     once on its own and otherwise starts on the first tap / click / key;
- *   - if the song file is missing or fails, the player removes itself silently;
- *   - a small round button mutes / unmutes; the choice is remembered.
- * Thumbnails (aria-hidden iframes on the home page) never play.
+ * How it behaves:
+ *   - nothing loads until the page itself has loaded (or 4 s after the HTML on
+ *     a slow connection), so the website is never slowed down;
+ *   - the YouTube player starts muted (browsers allow that) and the sound is
+ *     switched on at the visitor's first tap / click / key press — browsers
+ *     do not allow a page to start sound before the visitor interacts;
+ *   - a small round button mutes / unmutes; the choice is remembered;
+ *   - pauses while the tab is in the background, loops at the end;
+ *   - if YouTube cannot be reached or refuses, the player removes itself;
+ *   - home-page thumbnails (aria-hidden iframes) never load it.
  */
 (function () {
   "use strict";
   var me = document.currentScript;
-  var SRC = (me && me.getAttribute("data-src")) || "/mirror/music/wedding-song.m4a?v=1";
-  var VOLUME = 0.55;
+  var VIDEO = (me && me.getAttribute("data-youtube")) || "";
+  if (!/^[A-Za-z0-9_-]{11}$/.test(VIDEO)) return;
+  var VOLUME = 60;
   var KEY = "sr-bg-music-muted";
 
   var frame = null;
   try { frame = window.frameElement; } catch (e) { /* cross-origin parent */ }
   if (frame && (frame.getAttribute("aria-hidden") === "true" || frame.tabIndex === -1)) return;
-  var inFrame = window.top !== window.self;
   if (window.__srBgMusic) return;
   window.__srBgMusic = true;
 
-  var muted = false;
-  try { muted = localStorage.getItem(KEY) === "1"; } catch (e) { /* storage blocked */ }
+  var userMuted = false;
+  try { userMuted = localStorage.getItem(KEY) === "1"; } catch (e) { /* storage blocked */ }
 
-  var audio, btn, started = false, failed = false, pausedByHide = false, fadeTimer = 0;
+  var player = null, ready = false, audible = false, failed = false;
+  var wantSound = false, firstSound = true, pausedByHide = false, btn = null;
 
   function css() {
     var s = document.createElement("style");
@@ -46,7 +49,9 @@
       ".sr-music.playing .bars i{animation:srbar .9s ease-in-out infinite}" +
       ".sr-music.playing .bars i:nth-child(2){animation-delay:.2s}.sr-music.playing .bars i:nth-child(3){animation-delay:.4s}" +
       "@keyframes srbar{0%,100%{height:4px}50%{height:16px}}" +
-      "@media (prefers-reduced-motion:reduce){.sr-music.playing .bars i{animation:none;height:10px}}";
+      "@media (prefers-reduced-motion:reduce){.sr-music.playing .bars i{animation:none;height:10px}}" +
+      // the player has to stay in the page to keep playing; it is kept out of sight and out of the way
+      ".sr-music-yt{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden}";
     document.head.appendChild(s);
   }
 
@@ -55,68 +60,103 @@
 
   function render() {
     if (!btn) return;
-    var playing = audio && !audio.paused && !muted;
-    btn.innerHTML = playing ? ICON_ON : ICON_OFF;
-    btn.classList.toggle("playing", playing);
-    btn.setAttribute("aria-pressed", playing ? "true" : "false");
-    btn.setAttribute("aria-label", playing ? "Mute background music" : "Play background music");
+    btn.innerHTML = audible ? ICON_ON : ICON_OFF;
+    btn.classList.toggle("playing", audible);
+    btn.setAttribute("aria-pressed", audible ? "true" : "false");
+    btn.setAttribute("aria-label", audible ? "Mute background music" : "Play background music");
     btn.title = btn.getAttribute("aria-label");
   }
 
-  function fadeTo(target, done) {
-    clearInterval(fadeTimer);
-    fadeTimer = setInterval(function () {
-      var v = audio.volume + (target > audio.volume ? 0.05 : -0.08);
-      if ((target > audio.volume && v >= target) || (target <= audio.volume && v <= target)) {
-        audio.volume = Math.max(0, Math.min(1, target));
-        clearInterval(fadeTimer);
-        if (done) done();
-      } else audio.volume = Math.max(0, Math.min(1, v));
-    }, 60);
+  function soundOn() {
+    wantSound = true;
+    if (!ready || failed) return;
+    try {
+      player.unMute();
+      player.setVolume(VOLUME);
+      if (firstSound) { firstSound = false; player.seekTo(0, true); }
+      player.playVideo();
+    } catch (e) { /* player not usable */ }
+    audible = true;
+    render();
   }
 
-  function play() {
-    if (!audio || failed || muted) return Promise.resolve(false);
-    audio.volume = 0;
-    var p = audio.play();
-    return Promise.resolve(p).then(function () {
-      started = true;
-      fadeTo(VOLUME);
-      render();
-      return true;
-    }, function () { render(); return false; });
-  }
-
-  function pause() {
-    if (!audio || audio.paused) return;
-    fadeTo(0, function () { audio.pause(); render(); });
+  function soundOff() {
+    wantSound = false;
+    audible = false;
+    if (ready) { try { player.mute(); player.pauseVideo(); } catch (e) { /* ignore */ } }
+    render();
   }
 
   var GESTURES = ["pointerdown", "touchend", "click", "keydown"];
   function onGesture(e) {
     if (btn && e && btn.contains(e.target)) return; // the button handles itself
-    if (started || muted || failed) return unbind();
-    play().then(function (ok) { if (ok) unbind(); });
+    unbind();
+    if (!userMuted && !failed) soundOn();
   }
   function bind() { GESTURES.forEach(function (t) { window.addEventListener(t, onGesture, { capture: true, passive: true }); }); }
   function unbind() { GESTURES.forEach(function (t) { window.removeEventListener(t, onGesture, { capture: true }); }); }
 
   function giveUp() {
     failed = true;
+    audible = false;
     unbind();
     if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+    var box = document.querySelector(".sr-music-yt");
+    if (box && box.parentNode) box.parentNode.removeChild(box);
+  }
+
+  function createPlayer() {
+    var box = document.createElement("div");
+    box.className = "sr-music-yt";
+    box.setAttribute("aria-hidden", "true");
+    var host = document.createElement("div");
+    box.appendChild(host);
+    document.body.appendChild(box);
+    player = new YT.Player(host, {
+      width: 200,
+      height: 200,
+      videoId: VIDEO,
+      host: "https://www.youtube-nocookie.com",
+      playerVars: {
+        autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, rel: 0,
+        loop: 1, playlist: VIDEO, playsinline: 1, iv_load_policy: 3,
+        origin: location.origin
+      },
+      events: {
+        onReady: function () {
+          ready = true;
+          try { player.getIframe().setAttribute("tabindex", "-1"); player.getIframe().title = "Background music"; } catch (e) { /* ignore */ }
+          btn.classList.add("on");
+          if (userMuted) { try { player.pauseVideo(); } catch (e) { /* ignore */ } }
+          else { try { player.mute(); player.playVideo(); } catch (e) { /* ignore */ } }
+          if (wantSound) soundOn();
+        },
+        onStateChange: function (ev) {
+          if (ev.data === 0) { try { player.seekTo(0, true); player.playVideo(); } catch (e) { /* ignore */ } }
+          // the browser may refuse sound and leave the player paused
+          if (ev.data === 2 && audible && !document.hidden) { audible = false; render(); bind(); }
+          if (ev.data === 1 && wantSound && !audible) { try { if (!player.isMuted()) { audible = true; render(); } } catch (e) { /* ignore */ } }
+        },
+        onError: giveUp
+      }
+    });
+  }
+
+  function loadApi() {
+    if (window.YT && window.YT.Player) return createPlayer();
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof prev === "function") { try { prev(); } catch (e) { /* ignore */ } }
+      createPlayer();
+    };
+    var s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.async = true;
+    s.onerror = giveUp;
+    document.head.appendChild(s);
   }
 
   function setup() {
-    audio = new Audio();
-    audio.loop = true;
-    audio.preload = "auto";
-    audio.setAttribute("playsinline", "");
-    audio.addEventListener("error", giveUp);
-    audio.addEventListener("pause", render);
-    audio.addEventListener("playing", render);
-    audio.src = SRC;
-
     css();
     btn = document.createElement("button");
     btn.type = "button";
@@ -124,34 +164,27 @@
     render();
     btn.addEventListener("click", function (e) {
       e.stopPropagation();
-      if (!audio.paused && !muted) {
-        muted = true;
-        pause();
-      } else {
-        muted = false;
-        play();
-      }
-      try { localStorage.setItem(KEY, muted ? "1" : "0"); } catch (err) { /* ignore */ }
-      render();
+      unbind();
+      if (audible) { userMuted = true; soundOff(); }
+      else { userMuted = false; soundOn(); }
+      try { localStorage.setItem(KEY, userMuted ? "1" : "0"); } catch (err) { /* ignore */ }
     });
     document.body.appendChild(btn);
-    // show the button once the browser knows the song exists
-    audio.addEventListener("loadedmetadata", function () { btn.classList.add("on"); }, { once: true });
 
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) {
-        if (!audio.paused) { pausedByHide = true; audio.pause(); }
-      } else if (pausedByHide) {
-        pausedByHide = false;
-        if (!muted) audio.play().catch(function () {});
-      }
+      if (!ready || failed) return;
+      try {
+        if (document.hidden) {
+          if (audible) { pausedByHide = true; player.pauseVideo(); }
+        } else if (pausedByHide) {
+          pausedByHide = false;
+          player.playVideo();
+        }
+      } catch (e) { /* ignore */ }
     });
 
-    if (muted) return;
-    bind();
-    // Try once without waiting (allowed on many desktops after earlier visits);
-    // inside the editor/preview frame wait for a tap instead.
-    if (!inFrame) play().then(function (ok) { if (ok) unbind(); });
+    if (!userMuted) bind();
+    loadApi();
   }
 
   // Start after the page has loaded, or 4 s after the HTML is ready if images
